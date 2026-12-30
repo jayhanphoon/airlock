@@ -1,6 +1,7 @@
 // Vendored from 21st.dev (shadcn registry item).
 // Sparkle Shimmer Button by Syed (abushaidislam7), 21st.dev/@abushaidislam7/components/sparkle-shimmer-button. License: MIT (as listed on 21st.dev).
-// Only change: the cn import path points at src/lib/utils.ts.
+// Changes: the cn import path points at src/lib/utils.ts; the sweep peak
+// opacity is 0.4 (was 0.96) so button labels stay sharp in screenshots.
 'use client';
 
 import * as React from 'react';
@@ -390,7 +391,7 @@ const SparkleShimmerButton = React.forwardRef<HTMLButtonElement, SparkleShimmerB
       setSweepTick((t) => t + 1);
       void sweepControls.start({
         x: ['-90%', '90%'],
-        opacity: [0, 0.96, 0.96, 0],
+        opacity: [0, 0.4, 0.4, 0],
         transition: {
           duration: clampedDuration,
           ease: [0.22, 1, 0.36, 1],
