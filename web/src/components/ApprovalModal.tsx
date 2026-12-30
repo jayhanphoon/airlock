@@ -2,7 +2,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { Keyboard, ShieldQuestion } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { AirlockEvent } from "../lib/types";
-import BorderBeam from "./BorderBeam";
+import { BorderBeam } from "./vendor/border-beam";
 
 interface Props {
   prompt: AirlockEvent | undefined;
@@ -63,14 +63,20 @@ export default function ApprovalModal({ prompt, onRespond }: Props) {
               damping: 26,
             }}
           >
-            <BorderBeam color={urgent ? "rgba(244,63,94,0.95)" : "rgba(245,158,11,0.95)"} duration={urgent ? 2.6 : 4.5}>
             <motion.div
-              className={`relative rounded-[inherit] bg-zinc-950/85 p-6 backdrop-blur-xl ${
+              className={`relative overflow-hidden rounded-2xl bg-zinc-950/85 p-6 backdrop-blur-xl ${
                 urgent ? "shadow-[0_0_60px_-10px_rgba(244,63,94,0.5)]" : "shadow-[0_0_60px_-10px_rgba(245,158,11,0.4)]"
               }`}
               animate={{ scale: urgent ? [1, 1.01, 1] : 1 }}
               transition={{ duration: 1.2, repeat: urgent ? Infinity : 0, ease: "easeInOut" }}
             >
+              <BorderBeam
+                size={260}
+                duration={urgent ? 2.6 : 4.5}
+                borderWidth={1.5}
+                colorFrom={urgent ? "#f43f5e" : "#f59e0b"}
+                colorTo={urgent ? "#fda4af" : "#fde68a"}
+              />
             <div className="flex items-start gap-3">
               <div className={`rounded-lg p-2 ${urgent ? "bg-rose-500/15 text-rose-300" : "bg-amber-500/15 text-amber-300"}`}>
                 <ShieldQuestion className="size-5" aria-hidden />
@@ -117,7 +123,6 @@ export default function ApprovalModal({ prompt, onRespond }: Props) {
               </button>
             </div>
             </motion.div>
-            </BorderBeam>
           </motion.div>
         </motion.div>
       )}

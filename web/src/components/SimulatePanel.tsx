@@ -1,8 +1,6 @@
-import { AnimatePresence, motion } from "framer-motion";
-import { FileWarning, Play, ShieldAlert, Terminal } from "lucide-react";
-import { useState } from "react";
+import { Play, FileWarning, ShieldAlert, Terminal } from "lucide-react";
 import type { Scenario } from "../lib/api";
-import ShimmerButton from "./ShimmerButton";
+import SparkleShimmerButton from "./vendor/sparkle-shimmer-button";
 
 interface Props {
   disabled: boolean;
@@ -15,16 +13,10 @@ const scenarios: { id: Scenario; label: string; hint: string; icon: typeof Play;
   { id: "sudo-prompt", label: "Simulate sudo prompt", hint: "Opens an approval you can answer", icon: Terminal, tone: "hover:border-amber-500/50 hover:text-amber-200" },
 ];
 
-// SimulatePanel fires demo scenarios. Each pill gives immediate feedback: it
-// pulses, and the feed and metrics react. Nothing here touches a real tool call.
+// SimulatePanel fires demo scenarios. The pills are sparkle-shimmer buttons, and
+// the feed and metrics react to the events they produce. Nothing here touches a real tool call.
 export default function SimulatePanel({ disabled, onRun }: Props) {
-  const [last, setLast] = useState<Scenario | null>(null);
-
-  const fire = async (s: Scenario) => {
-    setLast(s);
-    await onRun(s);
-    window.setTimeout(() => setLast((cur) => (cur === s ? null : cur)), 900);
-  };
+  const fire = (s: Scenario) => onRun(s);
 
   return (
     <div className="flex flex-wrap items-center gap-2">
@@ -32,28 +24,18 @@ export default function SimulatePanel({ disabled, onRun }: Props) {
         <Play className="size-3" aria-hidden /> Demo
       </span>
       {scenarios.map((s) => (
-        <ShimmerButton
+        <SparkleShimmerButton
           key={s.id}
+          label={s.label}
           title={s.hint}
+          size="sm"
+          preset="obsidian"
+          theme="dark"
+          shimmerTrigger="loop"
           disabled={disabled}
           onClick={() => fire(s.id)}
-          tone={s.tone}
-        >
-          <s.icon className="size-3.5" aria-hidden />
-          {s.label}
-          <AnimatePresence>
-            {last === s.id && (
-              <motion.span
-                key="ripple"
-                className="pointer-events-none absolute inset-0 rounded-full bg-white/10"
-                initial={{ opacity: 0.9, scale: 0.4 }}
-                animate={{ opacity: 0, scale: 1.6 }}
-                exit={{ opacity: 0 }}
-                transition={{ duration: 0.7 }}
-              />
-            )}
-          </AnimatePresence>
-        </ShimmerButton>
+          className={s.tone}
+        />
       ))}
     </div>
   );
