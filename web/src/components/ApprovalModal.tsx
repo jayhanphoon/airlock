@@ -2,6 +2,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { Keyboard, ShieldQuestion } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { AirlockEvent } from "../lib/types";
+import BorderBeam from "./BorderBeam";
 
 interface Props {
   prompt: AirlockEvent | undefined;
@@ -11,7 +12,7 @@ interface Props {
 const URGENT_MS = 10_000;
 
 // ApprovalModal asks about the oldest open prompt. Shortcuts: Y approves, N or
-// Escape denies. Deny is the focused default. The glow is amber while the
+// Escape denies. Deny is the focused default. The border beam is amber while the
 // prompt waits and turns red in its last ten seconds. The native OS dialog may
 // answer first; then this closes on its own.
 export default function ApprovalModal({ prompt, onRespond }: Props) {
@@ -37,10 +38,6 @@ export default function ApprovalModal({ prompt, onRespond }: Props) {
     return () => window.removeEventListener("keydown", onKey);
   }, [id, onRespond]);
 
-  const glow = urgent
-    ? ["0 0 0 1px rgba(244,63,94,.45), 0 0 24px 0 rgba(244,63,94,.25)", "0 0 0 1px rgba(244,63,94,.7), 0 0 48px 6px rgba(244,63,94,.45)"]
-    : ["0 0 0 1px rgba(245,158,11,.4), 0 0 24px 0 rgba(245,158,11,.2)", "0 0 0 1px rgba(245,158,11,.7), 0 0 48px 6px rgba(245,158,11,.4)"];
-
   return (
     <AnimatePresence>
       {prompt && (
@@ -56,9 +53,7 @@ export default function ApprovalModal({ prompt, onRespond }: Props) {
         >
           <motion.div
             key={prompt.id}
-            className={`relative w-full max-w-md rounded-2xl border bg-zinc-950/90 p-6 backdrop-blur-xl ${
-              urgent ? "border-rose-500/50" : "border-amber-500/40"
-            }`}
+            className="w-full max-w-md"
             initial={{ opacity: 0, scale: 0.9, y: 16 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.96 }}
@@ -68,12 +63,14 @@ export default function ApprovalModal({ prompt, onRespond }: Props) {
               damping: 26,
             }}
           >
+            <BorderBeam color={urgent ? "rgba(244,63,94,0.95)" : "rgba(245,158,11,0.95)"} duration={urgent ? 2.6 : 4.5}>
             <motion.div
-              aria-hidden
-              className="pointer-events-none absolute inset-0 rounded-2xl"
-              animate={{ boxShadow: glow }}
-              transition={{ duration: 1.4, repeat: Infinity, repeatType: "reverse", ease: "easeInOut" }}
-            />
+              className={`relative rounded-[inherit] bg-zinc-950/85 p-6 backdrop-blur-xl ${
+                urgent ? "shadow-[0_0_60px_-10px_rgba(244,63,94,0.5)]" : "shadow-[0_0_60px_-10px_rgba(245,158,11,0.4)]"
+              }`}
+              animate={{ scale: urgent ? [1, 1.01, 1] : 1 }}
+              transition={{ duration: 1.2, repeat: urgent ? Infinity : 0, ease: "easeInOut" }}
+            >
             <div className="flex items-start gap-3">
               <div className={`rounded-lg p-2 ${urgent ? "bg-rose-500/15 text-rose-300" : "bg-amber-500/15 text-amber-300"}`}>
                 <ShieldQuestion className="size-5" aria-hidden />
@@ -119,6 +116,8 @@ export default function ApprovalModal({ prompt, onRespond }: Props) {
                 Approve <kbd className="font-mono-ui rounded bg-emerald-600/30 px-1.5 text-[11px] text-zinc-900">Y</kbd>
               </button>
             </div>
+            </motion.div>
+            </BorderBeam>
           </motion.div>
         </motion.div>
       )}

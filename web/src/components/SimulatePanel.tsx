@@ -2,6 +2,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { FileWarning, Play, ShieldAlert, Terminal } from "lucide-react";
 import { useState } from "react";
 import type { Scenario } from "../lib/api";
+import ShimmerButton from "./ShimmerButton";
 
 interface Props {
   disabled: boolean;
@@ -31,14 +32,12 @@ export default function SimulatePanel({ disabled, onRun }: Props) {
         <Play className="size-3" aria-hidden /> Demo
       </span>
       {scenarios.map((s) => (
-        <motion.button
+        <ShimmerButton
           key={s.id}
-          type="button"
           title={s.hint}
           disabled={disabled}
           onClick={() => fire(s.id)}
-          whileTap={{ scale: 0.95 }}
-          className={`relative inline-flex items-center gap-2 overflow-hidden rounded-full border border-zinc-700/80 bg-zinc-900/70 px-3.5 py-1.5 text-xs font-medium text-zinc-300 backdrop-blur transition disabled:cursor-not-allowed disabled:opacity-40 ${s.tone}`}
+          tone={s.tone}
         >
           <s.icon className="size-3.5" aria-hidden />
           {s.label}
@@ -54,7 +53,7 @@ export default function SimulatePanel({ disabled, onRun }: Props) {
               />
             )}
           </AnimatePresence>
-        </motion.button>
+        </ShimmerButton>
       ))}
     </div>
   );

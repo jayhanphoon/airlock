@@ -2,6 +2,7 @@ import { motion } from "framer-motion";
 import { EyeOff, Gauge, ShieldCheck, ShieldQuestion, ShieldX, type LucideIcon } from "lucide-react";
 import type { Metrics } from "../lib/types";
 import AnimatedNumber from "./AnimatedNumber";
+import SpotlightCard from "./SpotlightCard";
 
 interface Props {
   metrics: Metrics | null;
@@ -35,17 +36,17 @@ export default function MetricsBar({ metrics }: Props) {
           initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: i * 0.05, type: "spring", stiffness: 260, damping: 26 }}
-          whileHover={{ y: -2 }}
-          className="group relative overflow-hidden rounded-xl border border-zinc-800/80 bg-zinc-900/50 p-4 backdrop-blur-md"
         >
-          <div className={`pointer-events-none absolute -top-10 -right-10 size-28 rounded-full bg-gradient-to-br ${c.glow} to-transparent opacity-60 blur-2xl transition group-hover:opacity-100`} />
-          <div className="relative flex items-center justify-between text-xs text-zinc-400">
-            <span>{c.label}</span>
-            <c.icon className={`size-4 ${c.tone}`} aria-hidden />
-          </div>
-          <div className="font-mono-ui relative mt-2 text-2xl font-semibold text-zinc-100">
-            <AnimatedNumber value={c.value} decimals={c.decimals} suffix={c.suffix} />
-          </div>
+          <SpotlightCard className="h-full p-4" beam={i < 3}>
+            <div className={`pointer-events-none absolute -top-10 -right-10 size-28 rounded-full bg-gradient-to-br ${c.glow} to-transparent opacity-60 blur-2xl`} />
+            <div className="relative flex items-center justify-between text-xs text-zinc-400">
+              <span>{c.label}</span>
+              <c.icon className={`size-4 ${c.tone}`} aria-hidden />
+            </div>
+            <div className="font-mono-ui relative mt-2 text-2xl font-semibold text-zinc-100">
+              <AnimatedNumber value={c.value} decimals={c.decimals} suffix={c.suffix} />
+            </div>
+          </SpotlightCard>
         </motion.div>
       ))}
     </div>
