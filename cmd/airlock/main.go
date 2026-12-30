@@ -34,6 +34,9 @@ import (
 	"airlock/internal/wrap"
 )
 
+// version is set at release time by GoReleaser (-X main.version=...).
+var version = "dev"
+
 func main() {
 	if err := run(); err != nil {
 		fmt.Fprintf(os.Stderr, "airlock: %v\n", err)
