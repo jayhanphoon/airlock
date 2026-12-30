@@ -16,7 +16,7 @@ import (
 
 	"gopkg.in/yaml.v3"
 
-	"airlock/internal/policy"
+	"github.com/jayhanphoon/airlock/internal/policy"
 )
 
 // DefaultLogFile is used when log_file is omitted. A relative path is resolved

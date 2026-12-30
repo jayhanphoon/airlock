@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"airlock/internal/proxy"
+	"github.com/jayhanphoon/airlock/internal/proxy"
 )
 
 // scriptedApprover simulates the human. It answers each Approve call with the

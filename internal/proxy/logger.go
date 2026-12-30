@@ -7,8 +7,8 @@ import (
 	"sync"
 	"time"
 
-	"airlock/internal/event"
-	"airlock/internal/jsonrpc"
+	"github.com/jayhanphoon/airlock/internal/event"
+	"github.com/jayhanphoon/airlock/internal/jsonrpc"
 )
 
 // Direction says which way a message travelled through the proxy.

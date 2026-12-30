@@ -24,7 +24,7 @@ import (
 	"strings"
 	"time"
 
-	"airlock/internal/config"
+	"github.com/jayhanphoon/airlock/internal/config"
 )
 
 // Options selects the platform, the locations to search, and the airlock binary

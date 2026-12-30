@@ -25,13 +25,13 @@ import (
 	"runtime"
 	"syscall"
 
-	"airlock/internal/config"
-	"airlock/internal/dlp"
-	"airlock/internal/event"
-	"airlock/internal/policy"
-	"airlock/internal/proxy"
-	"airlock/internal/server"
-	"airlock/internal/wrap"
+	"github.com/jayhanphoon/airlock/internal/config"
+	"github.com/jayhanphoon/airlock/internal/dlp"
+	"github.com/jayhanphoon/airlock/internal/event"
+	"github.com/jayhanphoon/airlock/internal/policy"
+	"github.com/jayhanphoon/airlock/internal/proxy"
+	"github.com/jayhanphoon/airlock/internal/server"
+	"github.com/jayhanphoon/airlock/internal/wrap"
 )
 
 // version is set at release time by GoReleaser (-X main.version=...).

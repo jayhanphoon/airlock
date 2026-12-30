@@ -21,8 +21,8 @@ import (
 	"sync"
 	"time"
 
-	"airlock/internal/event"
-	"airlock/internal/jsonrpc"
+	"github.com/jayhanphoon/airlock/internal/event"
+	"github.com/jayhanphoon/airlock/internal/jsonrpc"
 )
 
 // Filter may rewrite a server -> client message before it is logged and sent

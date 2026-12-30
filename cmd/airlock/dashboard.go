@@ -15,10 +15,10 @@ import (
 	"syscall"
 	"time"
 
-	"airlock/internal/config"
-	"airlock/internal/policy"
-	"airlock/internal/server"
-	"airlock/web"
+	"github.com/jayhanphoon/airlock/internal/config"
+	"github.com/jayhanphoon/airlock/internal/policy"
+	"github.com/jayhanphoon/airlock/internal/server"
+	"github.com/jayhanphoon/airlock/web"
 )
 
 // dashboard is how this process reaches the local hub: either hosting it, or

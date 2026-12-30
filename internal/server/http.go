@@ -12,8 +12,8 @@ import (
 	"strings"
 	"time"
 
-	"airlock/internal/event"
-	"airlock/internal/policy"
+	"github.com/jayhanphoon/airlock/internal/event"
+	"github.com/jayhanphoon/airlock/internal/policy"
 )
 
 // Header names. Browser POSTs must send HeaderUI, which a cross-site page cannot

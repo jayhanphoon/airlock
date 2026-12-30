@@ -47,7 +47,7 @@ go build -tags ui -o airlock ./cmd/airlock
 Or install it straight from source once the module is published:
 
 ```bash
-go install github.com/YOUR-USER/airlock/cmd/airlock@latest
+go install github.com/jayhanphoon/airlock/cmd/airlock@latest
 ```
 
 Pre-built binaries for macOS, Linux, and Windows are attached to each GitHub release. They include the dashboard.
@@ -129,4 +129,4 @@ npm --prefix web run typecheck
 
 ## License
 
-TBD.
+MIT. See [LICENSE](./LICENSE).

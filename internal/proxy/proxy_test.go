@@ -10,8 +10,8 @@ import (
 	"strings"
 	"testing"
 
-	"airlock/internal/dlp"
-	"airlock/internal/event"
+	"github.com/jayhanphoon/airlock/internal/dlp"
+	"github.com/jayhanphoon/airlock/internal/event"
 )
 
 // helperEnv selects a fake downstream MCP server when set. The test binary

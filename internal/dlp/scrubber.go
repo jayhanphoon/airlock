@@ -10,7 +10,7 @@ import (
 	"strings"
 	"sync"
 
-	"airlock/internal/jsonrpc"
+	"github.com/jayhanphoon/airlock/internal/jsonrpc"
 )
 
 // scopedMethods are the request methods whose responses are scrubbed.

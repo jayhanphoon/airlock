@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"airlock/internal/event"
+	"github.com/jayhanphoon/airlock/internal/event"
 )
 
 func TestDecisionLogOmitsArgumentPreview(t *testing.T) {

@@ -1,4 +1,4 @@
-module airlock
+module github.com/jayhanphoon/airlock
 
 go 1.27.5
 

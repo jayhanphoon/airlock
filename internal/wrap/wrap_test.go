@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"airlock/internal/config"
+	"github.com/jayhanphoon/airlock/internal/config"
 )
 
 const exe = "/Applications/airlock/airlock"

@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"airlock/internal/event"
+	"github.com/jayhanphoon/airlock/internal/event"
 )
 
 type fakeApprover struct {

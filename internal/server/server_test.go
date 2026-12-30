@@ -13,8 +13,8 @@ import (
 	"testing/fstest"
 	"time"
 
-	"airlock/internal/event"
-	"airlock/internal/policy"
+	"github.com/jayhanphoon/airlock/internal/event"
+	"github.com/jayhanphoon/airlock/internal/policy"
 )
 
 const testAddr = "127.0.0.1:7432"

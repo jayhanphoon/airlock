@@ -9,8 +9,8 @@ import (
 	"fmt"
 	"time"
 
-	"airlock/internal/event"
-	"airlock/internal/proxy"
+	"github.com/jayhanphoon/airlock/internal/event"
+	"github.com/jayhanphoon/airlock/internal/proxy"
 )
 
 // Outcome values for each policy decision.

@@ -14,8 +14,8 @@ import (
 	"sync"
 	"time"
 
-	"airlock/internal/event"
-	"airlock/internal/policy"
+	"github.com/jayhanphoon/airlock/internal/event"
+	"github.com/jayhanphoon/airlock/internal/policy"
 )
 
 const (

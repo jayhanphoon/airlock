@@ -369,7 +369,7 @@ Stage 1:
   a destructive command from safe-looking arguments will not match. Treat rules as guardrails, not
   a sandbox.
 - Windows MessageBox labels are Yes/No, so the dialog reads "Yes" for Approve.
-- The module path is a placeholder: `airlock`. Change it before publishing.
+- The module path is `github.com/jayhanphoon/airlock`. Use that path in every import.
 
 ## Git workflow
 

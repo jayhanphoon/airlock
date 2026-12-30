@@ -8,8 +8,8 @@ import (
 	"sync"
 	"testing"
 
-	"airlock/internal/dlp"
-	"airlock/internal/event"
+	"github.com/jayhanphoon/airlock/internal/dlp"
+	"github.com/jayhanphoon/airlock/internal/event"
 )
 
 type sinkRecorder struct {

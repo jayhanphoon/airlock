@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"airlock/internal/jsonrpc"
+	"github.com/jayhanphoon/airlock/internal/jsonrpc"
 )
 
 // Every secret literal used in fixtures and tests. None is a live credential;

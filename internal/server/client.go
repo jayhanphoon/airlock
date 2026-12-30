@@ -11,8 +11,8 @@ import (
 	"sync"
 	"time"
 
-	"airlock/internal/event"
-	"airlock/internal/policy"
+	"github.com/jayhanphoon/airlock/internal/event"
+	"github.com/jayhanphoon/airlock/internal/policy"
 )
 
 const clientQueue = 256 // queued messages before events are dropped rather than slow the proxy
