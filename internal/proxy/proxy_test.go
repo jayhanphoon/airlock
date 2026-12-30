@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"airlock/internal/dlp"
+	"airlock/internal/event"
 )
 
 // helperEnv selects a fake downstream MCP server when set. The test binary
@@ -331,9 +332,9 @@ func TestGateDropsRequestAndRepliesWithoutReachingServer(t *testing.T) {
 	gate := func(ctx context.Context, line []byte) GateResult {
 		if strings.Contains(string(line), `"tools/call"`) {
 			return GateResult{
-				Forward: false,
-				Reply:   []byte(`{"jsonrpc":"2.0","id":1,"result":{"isError":true}}` + "\n"),
-				Event:   map[string]any{"event": "policy", "outcome": "denied"},
+				Forward:  false,
+				Reply:    []byte(`{"jsonrpc":"2.0","id":1,"result":{"isError":true}}` + "\n"),
+				Decision: &event.Event{Status: event.Blocked, Outcome: "denied"},
 			}
 		}
 		return GateResult{Forward: true}

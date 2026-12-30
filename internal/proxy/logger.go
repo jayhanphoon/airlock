@@ -7,6 +7,7 @@ import (
 	"sync"
 	"time"
 
+	"airlock/internal/event"
 	"airlock/internal/jsonrpc"
 )
 
@@ -70,22 +71,29 @@ func (l *Logger) Log(dir Direction, line []byte) error {
 	return err
 }
 
-// Event appends a non-message record (for example a policy decision) as one
-// JSON line with a timestamp. Keys are sorted by encoding/json.
-func (l *Logger) Event(fields map[string]any) error {
+// policyRecord is the JSON shape of a decision line: the event fields, flat,
+// tagged "event":"policy".
+type policyRecord struct {
+	Kind string `json:"event"`
+	event.Event
+}
+
+// Decision appends a policy decision as one JSON line. Keys are sorted by encoding/json.
+// The matched argument text (Preview) is left out: the log never holds argument
+// values, only the rule, tool, outcome and timing. The dashboard gets the preview.
+func (l *Logger) Decision(e event.Event) error {
 	if l == nil {
 		return nil
 	}
-	rec := make(map[string]any, len(fields)+1)
-	for k, v := range fields {
-		rec[k] = v
-	}
-	rec["ts"] = l.now().UTC().Format(time.RFC3339Nano)
+	e.Preview = ""
+	return l.writeJSON(policyRecord{Kind: "policy", Event: e})
+}
 
+func (l *Logger) writeJSON(v any) error {
 	var buf bytes.Buffer
 	enc := json.NewEncoder(&buf)
 	enc.SetEscapeHTML(false)
-	if err := enc.Encode(rec); err != nil {
+	if err := enc.Encode(v); err != nil {
 		return err
 	}
 	l.mu.Lock()

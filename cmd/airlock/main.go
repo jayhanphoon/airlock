@@ -8,6 +8,8 @@
 //	airlock --server NAME              proxy one configured server (what clients run)
 //	airlock --auto-wrap                wrap the servers in local MCP client configs
 //	airlock --unwrap                   restore the client configs from before auto-wrap
+//	airlock ui                         host the local dashboard at 127.0.0.1:7432
+//	airlock --server NAME --ui         proxy, and publish to the dashboard
 //
 // stdout is reserved for the protocol in proxy mode. All diagnostics go to
 // stderr or the log file.
@@ -25,8 +27,10 @@ import (
 
 	"airlock/internal/config"
 	"airlock/internal/dlp"
+	"airlock/internal/event"
 	"airlock/internal/policy"
 	"airlock/internal/proxy"
+	"airlock/internal/server"
 	"airlock/internal/wrap"
 )
 
@@ -38,10 +42,14 @@ func main() {
 }
 
 func run() error {
+	if len(os.Args) > 1 && os.Args[1] == "ui" {
+		return uiCommand(os.Args[2:])
+	}
 	configFlag := flag.String("config", "", "path to airlock.yaml (default: the per-user config directory)")
 	serverFlag := flag.String("server", "", "name of the configured server to proxy")
 	autoWrap := flag.Bool("auto-wrap", false, "wrap the MCP servers in local client configs (Claude Desktop, Claude Code, Cursor)")
 	unwrap := flag.Bool("unwrap", false, "restore client configs changed by --auto-wrap")
+	uiFlag := flag.Bool("ui", false, "publish events and approvals to the local dashboard (hosts it if none is running)")
 	flag.Parse()
 
 	if *autoWrap && *unwrap {
@@ -67,7 +75,7 @@ func run() error {
 	if *autoWrap || *unwrap {
 		return setup(absCfg, *autoWrap)
 	}
-	return proxyMode(absCfg, *serverFlag)
+	return proxyMode(absCfg, *serverFlag, *uiFlag)
 }
 
 // setup runs --auto-wrap or --unwrap and prints the report to the terminal.
@@ -102,12 +110,16 @@ func setup(cfgPath string, wrapMode bool) error {
 }
 
 // proxyMode runs one configured server, speaking MCP on stdin and stdout.
-func proxyMode(cfgPath, serverName string) error {
+func proxyMode(cfgPath, serverName string, useUI bool) error {
 	cfg, err := config.Load(cfgPath)
 	if err != nil {
 		return err
 	}
 	ds, err := cfg.Server(serverName)
+	if err != nil {
+		return err
+	}
+	engine, err := policy.Compile(cfg.Policy)
 	if err != nil {
 		return err
 	}
@@ -121,19 +133,36 @@ func proxyMode(cfgPath, serverName string) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	engine, err := policy.Compile(cfg.Policy)
-	if err != nil {
-		return err
+	// Without --ui, events go nowhere and only the native dialog asks.
+	var sink event.Sink = event.Discard
+	var approver policy.Approver = policy.NativeApprover{}
+	if useUI {
+		d, err := connectDashboard(server.DefaultAddr, defaultRuleInfo())
+		if err != nil {
+			return err
+		}
+		defer d.close()
+		if d.hosted {
+			fmt.Fprintf(os.Stderr, "airlock: dashboard at %s\n", d.url)
+		}
+		sink = d.sink
+		approver = policy.Race(policy.NativeApprover{}, d.approver)
+
+		// Registered after close, so it runs first and the queue is still open for it.
+		d.sink.ServerUp(serverName, server.RulesFrom(cfg.Policy.Rules))
+		defer d.sink.ServerDown(serverName)
 	}
 
 	spec := proxy.Spec{
+		Name:    serverName,
 		Command: ds.Command,
 		Args:    ds.Args,
 		Env:     ds.Env,
 		Dir:     ds.Dir,
 		Stderr:  os.Stderr,
 		Filter:  dlp.New().Filter,
-		Gate:    policy.NewGate(engine, policy.NativeApprover{}, cfg.AskTimeout),
+		Gate:    policy.NewGate(engine, approver, cfg.AskTimeout, serverName, sink),
+		Events:  sink,
 	}
 	return proxy.Run(ctx, spec, os.Stdin, os.Stdout, proxy.NewLogger(logFile))
 }

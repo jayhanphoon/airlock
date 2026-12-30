@@ -15,6 +15,8 @@ import (
 
 // Prompt is what the user is asked to approve.
 type Prompt struct {
+	ID      string
+	Server  string
 	Tool    string
 	Rule    string
 	Reason  string

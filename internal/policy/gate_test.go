@@ -44,7 +44,7 @@ func gateWith(t *testing.T, approver Approver, timeout time.Duration) proxy.Gate
 	if err != nil {
 		t.Fatal(err)
 	}
-	return NewGate(e, approver, timeout)
+	return NewGate(e, approver, timeout, "test", nil)
 }
 
 // replyFields decodes a tool-error reply and returns its id and text.
@@ -70,11 +70,10 @@ func replyFields(t *testing.T, reply []byte) (string, string, bool) {
 
 func outcomeOf(t *testing.T, res proxy.GateResult) string {
 	t.Helper()
-	if res.Event == nil {
-		t.Fatal("no event logged")
+	if res.Decision == nil {
+		t.Fatal("no decision recorded")
 	}
-	o, _ := res.Event["outcome"].(string)
-	return o
+	return res.Decision.Outcome
 }
 
 func TestGateAllowForwardsWithoutPrompt(t *testing.T) {
@@ -97,7 +96,7 @@ func TestGateBlockRefusesWithoutPrompt(t *testing.T) {
 		{Name: "no-prod", Tool: "deploy", Action: "block", Reason: "production deploys are frozen"},
 	}})
 	ap := &scriptedApprover{answer: "approve"}
-	gate := NewGate(e, ap, time.Second)
+	gate := NewGate(e, ap, time.Second, "test", nil)
 
 	res := gate(context.Background(), request(`"req-9"`, "tools/call", `{"name":"deploy","arguments":{}}`))
 	if res.Forward {
@@ -197,7 +196,7 @@ func TestGateAskTimeoutDefaultsToDeny(t *testing.T) {
 
 func TestGateNotificationDeniedGetsNoReply(t *testing.T) {
 	e, _ := Compile(Spec{IncludeDefaults: boolp(false), Rules: []RuleSpec{{Name: "all", Action: "block"}}})
-	gate := NewGate(e, &scriptedApprover{}, time.Second)
+	gate := NewGate(e, &scriptedApprover{}, time.Second, "test", nil)
 	res := gate(context.Background(), []byte(`{"jsonrpc":"2.0","method":"tools/call","params":{"name":"x"}}`+"\n"))
 	if res.Forward || res.Reply != nil {
 		t.Errorf("notification: forward=%v reply=%s, want drop with no reply", res.Forward, res.Reply)

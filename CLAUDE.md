@@ -24,7 +24,7 @@ Everything runs locally. There is no cloud component and no telemetry.
 | 2 | `internal/dlp` (named-pattern + Shannon entropy redaction, wired into the proxy) | **Done** |
 | 3 | `internal/policy` (allow/block/ask rules, defaults, native approval dialog, gate) | **Done** |
 | 4 | `internal/wrap` (`--auto-wrap` / `--unwrap` for Claude Desktop, Claude Code, Cursor) | **Done** |
-| 5 | `internal/tui` (Bubbletea dashboard) | Placeholder (`doc.go`) |
+| 5 | `internal/server` + `web/` (local dashboard: live SSE feed, approvals, status, simulation) | **Done** (web UI; the planned Bubbletea TUI was dropped) |
 | later | SSE transport in `internal/proxy` | Not started |
 
 Only implement the current stage unless the user asks otherwise. Placeholder packages exist so the
@@ -41,7 +41,9 @@ internal/proxy/         downstream process lifecycle, forwarding, request/respon
                         Filter hook, traffic logger
 internal/dlp/           secret scrubbing of server -> client responses (patterns, entropy, Filter)
 internal/policy/        allow/block/ask engine, default rules, approval dialog, proxy gate
-internal/tui/           (planned) Bubbletea dashboard
+internal/event/          Event record and Sink shared by proxy, policy and dashboard (no deps)
+internal/server/         dashboard hub: events, metrics, approval waiters, SSE, HTTP, proxy client
+web/                    Vite + React + TypeScript dashboard; embedded with -tags ui (embed_ui.go)
 examples/               sample airlock.yaml
 ```
 
@@ -96,7 +98,32 @@ An empty file is a valid config with no servers. `Server(name)` picks the one se
   for byte. Before each write, the current file is backed up too.
 - If a wrapped entry's name is missing from `airlock.yaml`, unwrap leaves it and reports it.
 
-## MCP stdio transport rules (critical)
+## Dashboard (`internal/server`, `web/`)
+
+- `airlock ui` hosts the dashboard at `127.0.0.1:7432` and opens the browser. `--no-open` skips it.
+- `airlock --server NAME --ui` makes a proxy publish events and approvals. If the port is free, the
+  proxy hosts the hub. If another airlock already hosts it, the proxy connects as a client.
+  Without `--ui`, a proxy never touches the dashboard.
+- Only loopback addresses are accepted (`checkLoopback`). Non-loopback addresses are refused.
+- Events: `ALLOWED` (with latency), `BLOCKED`, `ASKED` (opens a prompt, then a second `ASKED`
+  with an outcome closes it), `REDACTED` (count only, never the secret). Events from the gate and
+  the proxy go through one `event.Sink`.
+- Approvals: `policy.Race(NativeApprover, dashboard)`. The first definitive answer wins. An
+  approver that fails is ignored unless all fail. A timeout or cancel is a denial. The losing
+  dialog is cancelled.
+- Browser endpoints (`GET /api/events` SSE, `GET /api/status`, `POST /api/approve/{id}`,
+  `POST /api/simulate`) require a loopback `Host` and `Origin`. POSTs also require
+  `X-Airlock-UI: 1`, which a cross-site page cannot send without a preflight the server never
+  grants. Proxy endpoints (`POST /api/ingest`, `POST /api/ask`) require `X-Airlock-Token`, which is
+  compared in constant time. The token is `ui.token` in the user config directory, mode 0600.
+- Simulation emits fake `REDACTED` and `BLOCKED` events marked `simulated`. It never touches a
+  real call or a real prompt.
+- The dashboard may show `preview` (the matched argument text), since the approver needs it. The
+  traffic log never does: `Logger.Decision` strips it.
+- The web build is optional. Without `-tags ui` the binary serves a placeholder page, so
+  `go test ./...` never needs Node. Build it with
+  `npm --prefix web install && npm --prefix web run build && go build -tags ui ./cmd/airlock`.
+  `web/dist` and `web/node_modules` are git-ignored.
 
 ## MCP stdio transport rules (critical)
 
@@ -259,6 +286,11 @@ go build -o airlock ./cmd/airlock
 # Run one configured server as a proxy (what wrapped client entries run)
 ./airlock --config airlock.yaml --server github
 
+# Local dashboard (with the web build embedded); --ui on a proxy publishes to it
+npm --prefix web install && npm --prefix web run build
+go build -tags ui -o airlock ./cmd/airlock
+./airlock ui
+
 # All tests, race detector on (required before any change is called done)
 go test -race -count=1 ./...
 
@@ -303,6 +335,20 @@ Stage 4 (auto-wrap):
   The backups still hold the originals, so restore them by hand.
 - Only Claude Desktop on macOS has been run end to end (HOME sandboxed). The Linux and Windows
   paths are unit-tested only.
+
+Stage 5 (dashboard):
+- A proxy that hosts the hub (the first `--ui` process to bind the port) takes the dashboard down
+  when it exits, and the other proxies lose it. Run `airlock ui` for a dashboard that outlives them.
+- Events are kept in memory only (last 500), so a page reload shows the recent window, not history.
+  The traffic log has the full record.
+- Events from a proxy are sent asynchronously and dropped when the queue is full (256). The traffic
+  log still has them.
+- A proxy without `--ui` only asks through the native dialog. Its prompts are not on the dashboard.
+- The dashboard is not tested against a live browser approve click (no UI automation). The
+  endpoints, guards and the SSE stream are tested with `httptest`, and the frontend is typechecked
+  and built. The real page was only checked as served HTML.
+- The approval modal shows the matched argument text, which can contain whatever the user sent.
+  Only loopback can reach it, but anyone at the screen can read it.
 
 Stage 1:
 

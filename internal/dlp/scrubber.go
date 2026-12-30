@@ -75,19 +75,17 @@ func (s *Scrubber) record(name string, n int) {
 //   - Lines that are not valid JSON-RPC are scrubbed as raw text (fail closed).
 //   - Requests and notifications pass through. Their params are not yet scanned;
 //     see CLAUDE.md.
-func (s *Scrubber) Filter(kind jsonrpc.Kind, method string, line []byte) []byte {
+func (s *Scrubber) Filter(kind jsonrpc.Kind, method string, line []byte) ([]byte, int) {
 	switch kind {
 	case jsonrpc.KindResponse:
 		if method != "" && !scopedMethods[method] {
-			return line
+			return line, 0
 		}
-		out, _ := s.ScrubMessage(line)
-		return out
+		return s.ScrubMessage(line)
 	case jsonrpc.KindInvalid:
-		out, _ := s.scrubRaw(line)
-		return out
+		return s.scrubRaw(line)
 	default:
-		return line
+		return line, 0
 	}
 }
 

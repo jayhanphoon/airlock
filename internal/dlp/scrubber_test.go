@@ -421,7 +421,7 @@ func TestFilterScope(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			out := s.Filter(tt.kind, tt.method, tt.line)
+			out, _ := s.Filter(tt.kind, tt.method, tt.line)
 			changed := string(out) != string(tt.line)
 			if changed != tt.scrubbed {
 				t.Errorf("changed = %v, want %v\n got: %s", changed, tt.scrubbed, out)
