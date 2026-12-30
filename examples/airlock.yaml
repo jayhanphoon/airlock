@@ -1,7 +1,8 @@
-# Copy to airlock.yaml in the directory where you run airlock.
+# Copy to the per-user config location, or pass it with --config.
+# Normally `airlock --auto-wrap` writes this file for you.
 
 # Every intercepted JSON-RPC message is appended here as one JSON line.
-# This file holds raw protocol traffic, so keep it private.
+# A relative path resolves against this file's directory.
 log_file: airlock.log
 
 # How long an approval dialog waits before the call is denied.
@@ -35,9 +36,10 @@ policy:
           regex: "^rm -rf ./dist$"
       action: allow             # explicit allow overrides the default ask
 
-# The single downstream stdio MCP server that airlock spawns.
-downstream:
-  command: npx
-  args: ["-y", "@modelcontextprotocol/server-filesystem", "/Users/you/projects"]
-  env: {}
-  # dir: /Users/you/projects   # optional working directory
+# The downstream stdio MCP servers. Clients pick one with --server NAME.
+servers:
+  filesystem:
+    command: npx
+    args: ["-y", "@modelcontextprotocol/server-filesystem", "/Users/you/projects"]
+    # env: {}                  # optional; client-side env is passed through anyway
+    # dir: /Users/you/projects # optional working directory

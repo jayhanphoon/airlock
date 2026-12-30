@@ -43,7 +43,7 @@ func TestParseDefaultsLogFile(t *testing.T) {
 }
 
 func TestParseRequiresCommand(t *testing.T) {
-	_, err := Parse([]byte("log_file: x.log\n"))
+	_, err := Parse([]byte("downstream:\n  args: [x]\n"))
 	if err == nil || !strings.Contains(err.Error(), "downstream.command") {
 		t.Fatalf("err = %v, want downstream.command error", err)
 	}

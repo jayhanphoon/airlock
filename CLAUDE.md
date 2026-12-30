@@ -23,7 +23,8 @@ Everything runs locally. There is no cloud component and no telemetry.
 | 1 | `internal/config` (`airlock.yaml`), `internal/jsonrpc` (classification) | **Done** |
 | 2 | `internal/dlp` (named-pattern + Shannon entropy redaction, wired into the proxy) | **Done** |
 | 3 | `internal/policy` (allow/block/ask rules, defaults, native approval dialog, gate) | **Done** |
-| 4 | `internal/tui` (Bubbletea dashboard) | Placeholder (`doc.go`) |
+| 4 | `internal/wrap` (`--auto-wrap` / `--unwrap` for Claude Desktop, Claude Code, Cursor) | **Done** |
+| 5 | `internal/tui` (Bubbletea dashboard) | Placeholder (`doc.go`) |
 | later | SSE transport in `internal/proxy` | Not started |
 
 Only implement the current stage unless the user asks otherwise. Placeholder packages exist so the
@@ -33,7 +34,8 @@ layout is fixed; do not fill them in early.
 
 ```
 cmd/airlock/          main: flags, config load, signal handling, wiring. No protocol logic.
-internal/config/        airlock.yaml parsing and validation (strict: unknown keys are errors)
+internal/config/        airlock.yaml parsing, validation, server selection, AddServers (node-preserving edit)
+internal/wrap/          --auto-wrap / --unwrap: client config discovery, rewrite, backups, restore
 internal/jsonrpc/       JSON-RPC 2.0 message classification (read-only; never rewrites bytes)
 internal/proxy/         downstream process lifecycle, forwarding, request/response correlation,
                         Filter hook, traffic logger
@@ -49,17 +51,52 @@ any other internal package.
 
 ## Configuration: `airlock.yaml`
 
+Location: `airlock --config PATH`, or by default `<user config dir>/airlock/airlock.yaml`
+(`~/Library/Application Support/airlock/` on macOS, `~/.config/airlock/` on Linux,
+`%AppData%\airlock\` on Windows). Clients launch airlock from arbitrary working directories, so the
+default is absolute and never relative to the cwd.
+
 ```yaml
-log_file: airlock.log        # optional, default airlock.log
-downstream:                    # exactly one server in stage 1
-  command: npx
-  args: ["-y", "@modelcontextprotocol/server-filesystem", "/path"]
-  env: {}                      # added on top of the parent environment
-  dir: /path                   # optional working directory
+log_file: airlock.log          # relative paths resolve against this file's directory
+ask_timeout: 30s
+policy: { ... }                # see Policy firewall
+servers:                       # imported by --auto-wrap; clients select one with --server NAME
+  github:
+    command: npx
+    args: ["-y", "@modelcontextprotocol/server-github"]
+    # env and dir are optional. Client-side env stays in the client entry, not here.
 ```
 
+`downstream:` (single server) still works, but only when `servers:` is empty.
+
 `config.Parse` uses `yaml.v3` with `KnownFields(true)`. A misspelled key must fail, not be ignored.
-`downstream.command` is required.
+An empty file is a valid config with no servers. `Server(name)` picks the one server when
+`--server` is omitted, and errors when there are several.
+
+## Auto-wrap / unwrap (`internal/wrap`)
+
+- `airlock --auto-wrap` searches Claude Desktop (`claude_desktop_config.json`, per OS), Claude Code
+  (`~/.claude.json`, top-level and `projects[*].mcpServers`, plus `./.mcp.json`), and Cursor
+  (`~/.cursor/mcp.json`). Missing files are skipped.
+- Each stdio server's `command`/`args` move into `airlock.yaml` under `servers:`. The client entry
+  becomes `{command: <absolute airlock>, args: [--config <abs path>, --server <name>]}`, and all
+  other keys (`env`, `type`, ...) stay as they were.
+- **Idempotent:** an entry that is already wrapped is left alone. An entry wrapped with an old
+  binary path is refreshed. A second run writes nothing and creates no backups.
+- **Conflicts are never overwritten.** When `airlock.yaml` or an earlier client already defines the
+  name with a different command, the entry stays unwrapped and the report says so.
+- **Remote servers** (`url`, no `command`) are reported and skipped. Only stdio is proxied.
+- **Backups:** before a client file changes, its original bytes go to
+  `<file>.airlock-<YYYYMMDD-HHMMSS>-NN.bak`. Two-digit counters keep backups sorted in creation
+  order, which the restore logic relies on. Backups are never deleted.
+- **Writes are atomic** (temp file, then rename) and keep the original file mode. Client files are
+  re-encoded with 2-space indent and sorted keys. Values are unchanged.
+- **Unwrap** reverses the wrap entry by entry, from the `airlock.yaml` definitions. Edits made since
+  auto-wrap are kept. If the reversed file equals the earliest backup, that backup is copied byte
+  for byte. Before each write, the current file is backed up too.
+- If a wrapped entry's name is missing from `airlock.yaml`, unwrap leaves it and reports it.
+
+## MCP stdio transport rules (critical)
 
 ## MCP stdio transport rules (critical)
 
@@ -214,8 +251,13 @@ generic one.
 # Build
 go build -o airlock ./cmd/airlock
 
-# Run as a proxy (the MCP client spawns this command in place of the server)
-./airlock -config airlock.yaml
+# Install: wrap the servers in local client configs (idempotent; keeps backups)
+./airlock --auto-wrap
+# Undo it
+./airlock --unwrap
+
+# Run one configured server as a proxy (what wrapped client entries run)
+./airlock --config airlock.yaml --server github
 
 # All tests, race detector on (required before any change is called done)
 go test -race -count=1 ./...
@@ -246,7 +288,23 @@ Stdout must equal the input, and stderr must be empty.
   for this.
 - Table-driven tests for parsing and classification.
 
-## Known limitations (stage 1)
+## Known limitations
+
+Stage 4 (auto-wrap):
+- Server `args` are copied into `airlock.yaml`. A secret passed on the command line (for example a
+  `--token` argument or a connection string with a password) therefore ends up in that file. Env
+  values are not copied. Move secrets to `env` in the client entry when you can.
+- Client files are read, changed, and written back. If a running client rewrites the same file in
+  between (Claude Code updates `~/.claude.json` often), its change can be lost. Run `--auto-wrap`
+  and `--unwrap` with the clients quit.
+- Re-encoding sorts JSON keys. The values are unchanged, but the bytes differ until `--unwrap`
+  restores the backup.
+- If `airlock.yaml` is deleted, `--unwrap` cannot restore entries from the config. It reports them.
+  The backups still hold the originals, so restore them by hand.
+- Only Claude Desktop on macOS has been run end to end (HOME sandboxed). The Linux and Windows
+  paths are unit-tested only.
+
+Stage 1:
 
 - If the client closes stdin but the downstream ignores EOF and never exits, `Run` blocks. A grace
   timeout plus kill is planned.
