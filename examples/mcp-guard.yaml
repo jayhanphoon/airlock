@@ -1,0 +1,43 @@
+# Copy to mcp-guard.yaml in the directory where you run mcp-guard.
+
+# Every intercepted JSON-RPC message is appended here as one JSON line.
+# This file holds raw protocol traffic, so keep it private.
+log_file: mcp-guard.log
+
+# How long an approval dialog waits before the call is denied.
+ask_timeout: 30s
+
+policy:
+  # Applied when no rule matches: allow, ask, or block.
+  default: allow
+  # The built-in rules (root-delete block; ask on rm -rf, sudo, chmod, DROP,
+  # TRUNCATE, DELETE FROM, git push --force) run after the rules below.
+  include_defaults: true
+  rules:
+    # First match wins. Rules here run before the built-in defaults.
+    - name: no-prod-deploys
+      tool: "deploy_*"            # glob over the tool name
+      args:
+        - path: environment       # dotted path under "arguments"; "*" = any string value
+          regex: "^prod"          # RE2 regex
+      action: block              # allow | block | ask
+      reason: "production deploys are frozen; use staging"
+
+    - name: review-db-writes
+      tool_regex: "^db_(insert|update)"
+      action: ask
+      reason: "database writes need approval"
+
+    - name: trusted-cleanup
+      tool: "shell"
+      args:
+        - path: command
+          regex: "^rm -rf ./dist$"
+      action: allow             # explicit allow overrides the default ask
+
+# The single downstream stdio MCP server that mcp-guard spawns.
+downstream:
+  command: npx
+  args: ["-y", "@modelcontextprotocol/server-filesystem", "/Users/you/projects"]
+  env: {}
+  # dir: /Users/you/projects   # optional working directory

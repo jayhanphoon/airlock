@@ -1,0 +1,21 @@
+{
+  "service": "invoice-service",
+  "port": 8080,
+  "debug": false,
+  "retry": {"max": 5, "backoffMs": 250},
+  "database": {
+    "host": "db.internal",
+    "password": "Xk92-fakePw77-long",
+    "poolSize": 10
+  },
+  "integrations": {
+    "stripe": {
+      "apiKey": "sk_test_FAKE0123456789abcdef",
+      "webhookSecret": "whsec_FAKE0123456789abcdef"
+    },
+    "sendgrid": {"api_key": "SG.FAKE0123456789abcdefghij.FAKE0123456789abcdefghijklmnopqrstuvwxyz0123"},
+    "slack": {"botToken": "xoxb-1234567890-FAKE0123456789ab"}
+  },
+  "tags": ["prod", "eu-west-1"],
+  "maxTokens": 4096
+}
