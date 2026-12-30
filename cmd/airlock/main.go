@@ -1,4 +1,4 @@
-// Command mcp-guard is a local stdio proxy between an MCP client and one
+// Command airlock is a local stdio proxy between an MCP client and one
 // downstream MCP server. Server responses are scrubbed of secrets (dlp) before
 // they reach the client, and every message is logged to a file.
 //
@@ -14,21 +14,21 @@ import (
 	"path/filepath"
 	"syscall"
 
-	"mcp-guard/internal/config"
-	"mcp-guard/internal/dlp"
-	"mcp-guard/internal/policy"
-	"mcp-guard/internal/proxy"
+	"airlock/internal/config"
+	"airlock/internal/dlp"
+	"airlock/internal/policy"
+	"airlock/internal/proxy"
 )
 
 func main() {
 	if err := run(); err != nil {
-		fmt.Fprintf(os.Stderr, "mcp-guard: %v\n", err)
+		fmt.Fprintf(os.Stderr, "airlock: %v\n", err)
 		os.Exit(1)
 	}
 }
 
 func run() error {
-	configPath := flag.String("config", "mcp-guard.yaml", "path to the mcp-guard config file")
+	configPath := flag.String("config", "airlock.yaml", "path to the airlock config file")
 	flag.Parse()
 
 	cfg, err := config.Load(*configPath)

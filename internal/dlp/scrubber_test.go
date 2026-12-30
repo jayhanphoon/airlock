@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"mcp-guard/internal/jsonrpc"
+	"airlock/internal/jsonrpc"
 )
 
 // Every secret literal used in fixtures and tests. None is a live credential;

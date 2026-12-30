@@ -1,14 +1,14 @@
 # Built binaries
 /airlock
 /airlock.exe
-/mcp-guard
-/mcp-guard.exe
+/airlock
+/airlock.exe
 *.exe
 
 # User config and traffic logs. Config may hold server commands and
 # traffic logs hold raw protocol messages, so neither is committed.
 /airlock.yaml
-/mcp-guard.yaml
+/airlock.yaml
 *.log
 
 # Secrets and backups

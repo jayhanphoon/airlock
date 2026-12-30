@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"mcp-guard/internal/dlp"
+	"airlock/internal/dlp"
 )
 
 // helperEnv selects a fake downstream MCP server when set. The test binary

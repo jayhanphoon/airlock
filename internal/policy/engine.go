@@ -23,7 +23,7 @@ const (
 	Ask   Action = "ask"   // hold the call until the user approves or denies
 )
 
-// Spec is the policy section of mcp-guard.yaml.
+// Spec is the policy section of airlock.yaml.
 type Spec struct {
 	// Default applies when no rule matches: allow, ask, or block. Empty means allow.
 	Default string `yaml:"default"`

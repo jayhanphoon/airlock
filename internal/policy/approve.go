@@ -93,7 +93,7 @@ func (a NativeApprover) dialogFor(p Prompt) (dialog, error) {
 		getenv = os.Getenv
 	}
 
-	title := "mcp-guard: approve tool call"
+	title := "airlock: approve tool call"
 	msg := buildMessage(p)
 	secs := timeoutSeconds(p.Timeout)
 

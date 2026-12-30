@@ -20,7 +20,7 @@ import (
 	"os/exec"
 	"sync"
 
-	"mcp-guard/internal/jsonrpc"
+	"airlock/internal/jsonrpc"
 )
 
 // Filter may rewrite a server -> client message before it is logged and sent
@@ -223,7 +223,7 @@ func (s *syncWriter) Write(p []byte) (int, error) {
 
 func warnf(w io.Writer, format string, args ...any) {
 	if w != nil {
-		fmt.Fprintf(w, "mcp-guard: "+format+"\n", args...)
+		fmt.Fprintf(w, "airlock: "+format+"\n", args...)
 	}
 }
 

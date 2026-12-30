@@ -1,4 +1,4 @@
-// Package config loads mcp-guard.yaml.
+// Package config loads airlock.yaml.
 package config
 
 import (
@@ -10,16 +10,16 @@ import (
 
 	"gopkg.in/yaml.v3"
 
-	"mcp-guard/internal/policy"
+	"airlock/internal/policy"
 )
 
 // DefaultLogFile is used when log_file is omitted from the config.
-const DefaultLogFile = "mcp-guard.log"
+const DefaultLogFile = "airlock.log"
 
 // DefaultAskTimeout is how long an approval dialog waits before denying.
 const DefaultAskTimeout = 30 * time.Second
 
-// Config is the top-level mcp-guard.yaml document.
+// Config is the top-level airlock.yaml document.
 type Config struct {
 	// LogFile receives one JSON line per intercepted JSON-RPC message.
 	// It is never stdout: stdout belongs to the MCP protocol.
@@ -31,7 +31,7 @@ type Config struct {
 	Downstream Downstream  `yaml:"downstream"`
 }
 
-// Downstream describes the single stdio MCP server that mcp-guard spawns.
+// Downstream describes the single stdio MCP server that airlock spawns.
 type Downstream struct {
 	Command string            `yaml:"command"`
 	Args    []string          `yaml:"args"`

@@ -10,7 +10,7 @@ import (
 	"strings"
 	"sync"
 
-	"mcp-guard/internal/jsonrpc"
+	"airlock/internal/jsonrpc"
 )
 
 // scopedMethods are the request methods whose responses are scrubbed.

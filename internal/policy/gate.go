@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"time"
 
-	"mcp-guard/internal/proxy"
+	"airlock/internal/proxy"
 )
 
 // Outcome values written to the traffic log for each policy decision.
@@ -110,7 +110,7 @@ func forwardWith(base map[string]any, outcome string) proxy.GateResult {
 // configured explanation, if any.
 func refuse(id json.RawMessage, base map[string]any, outcome, why, reason string) proxy.GateResult {
 	base["outcome"] = outcome
-	text := "Blocked by mcp-guard: " + why + "."
+	text := "Blocked by airlock: " + why + "."
 	if reason != "" {
 		text += " " + reason + "."
 	}
@@ -146,5 +146,5 @@ func toolErrorReply(id json.RawMessage, text string) []byte {
 
 // parseErrorReply is the standard JSON-RPC parse error (-32700) with id null.
 func parseErrorReply() []byte {
-	return []byte(`{"jsonrpc":"2.0","id":null,"error":{"code":-32700,"message":"mcp-guard: unparseable message blocked"}}` + "\n")
+	return []byte(`{"jsonrpc":"2.0","id":null,"error":{"code":-32700,"message":"airlock: unparseable message blocked"}}` + "\n")
 }

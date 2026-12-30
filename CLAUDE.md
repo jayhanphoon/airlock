@@ -4,7 +4,7 @@ Guidance for Claude Code (and other AI agents) working in this repository.
 
 ## Project overview
 
-**mcp-guard** is an open-source, local-first security gateway and permission firewall for the
+**airlock** is an open-source, local-first security gateway and permission firewall for the
 Model Context Protocol (MCP). It sits between an MCP client (Claude Code, Cursor, ...) and one or
 more downstream MCP servers, and:
 
@@ -20,7 +20,7 @@ Everything runs locally. There is no cloud component and no telemetry.
 | Stage | Package | Status |
 |---|---|---|
 | 1 | `internal/proxy` (stdio passthrough + traffic log) | **Done** |
-| 1 | `internal/config` (`mcp-guard.yaml`), `internal/jsonrpc` (classification) | **Done** |
+| 1 | `internal/config` (`airlock.yaml`), `internal/jsonrpc` (classification) | **Done** |
 | 2 | `internal/dlp` (named-pattern + Shannon entropy redaction, wired into the proxy) | **Done** |
 | 3 | `internal/policy` (allow/block/ask rules, defaults, native approval dialog, gate) | **Done** |
 | 4 | `internal/tui` (Bubbletea dashboard) | Placeholder (`doc.go`) |
@@ -32,25 +32,25 @@ layout is fixed; do not fill them in early.
 ## Repository layout
 
 ```
-cmd/mcp-guard/          main: flags, config load, signal handling, wiring. No protocol logic.
-internal/config/        mcp-guard.yaml parsing and validation (strict: unknown keys are errors)
+cmd/airlock/          main: flags, config load, signal handling, wiring. No protocol logic.
+internal/config/        airlock.yaml parsing and validation (strict: unknown keys are errors)
 internal/jsonrpc/       JSON-RPC 2.0 message classification (read-only; never rewrites bytes)
 internal/proxy/         downstream process lifecycle, forwarding, request/response correlation,
                         Filter hook, traffic logger
 internal/dlp/           secret scrubbing of server -> client responses (patterns, entropy, Filter)
 internal/policy/        allow/block/ask engine, default rules, approval dialog, proxy gate
 internal/tui/           (planned) Bubbletea dashboard
-examples/               sample mcp-guard.yaml
+examples/               sample airlock.yaml
 ```
 
 Dependency direction: `cmd` -> `proxy`, `config`. `proxy` -> `jsonrpc`. `dlp` and `policy` will sit
 on the `proxy` message path through an interface the proxy calls. Do not make `jsonrpc` depend on
 any other internal package.
 
-## Configuration: `mcp-guard.yaml`
+## Configuration: `airlock.yaml`
 
 ```yaml
-log_file: mcp-guard.log        # optional, default mcp-guard.log
+log_file: airlock.log        # optional, default airlock.log
 downstream:                    # exactly one server in stage 1
   command: npx
   args: ["-y", "@modelcontextprotocol/server-filesystem", "/path"]
@@ -105,9 +105,9 @@ Do not treat that as a reason to drop them. Handle them explicitly when they mat
 
 ## Policy firewall (`internal/policy`)
 
-Wired in `cmd/mcp-guard` as `proxy.Spec.Gate = policy.NewGate(engine, policy.NativeApprover{}, cfg.AskTimeout)`.
+Wired in `cmd/airlock` as `proxy.Spec.Gate = policy.NewGate(engine, policy.NativeApprover{}, cfg.AskTimeout)`.
 
-**Config** (`mcp-guard.yaml`): `ask_timeout` (default `30s`) and `policy:` with `default`,
+**Config** (`airlock.yaml`): `ask_timeout` (default `30s`) and `policy:` with `default`,
 `include_defaults` (default true) and `rules`. Each rule has `name`, `tool` (glob) or `tool_regex`,
 `args` (each `path` + RE2 `regex`), `action` (`allow`|`block`|`ask`) and `reason`. A rule applies
 only when every condition matches. Rules are checked in order and the first match wins. User rules
@@ -129,7 +129,7 @@ malformed params is blocked.
   Deny, dialog error, and timeout all deny. The timeout is enforced by the context, and the dialog
   process is killed when it expires.
 - A denied `tools/call` gets a **tool result** with `isError: true` and the text
-  `Blocked by mcp-guard: ...`, not a JSON-RPC protocol error. Notifications get no reply.
+  `Blocked by airlock: ...`, not a JSON-RPC protocol error. Notifications get no reply.
 - Each decision is written to the traffic log as an `event: "policy"` line with `outcome`
   (`allowed`, `blocked`, `approved`, `denied`, `timeout`, `error`). Arguments are not included,
   apart from the matched preview shown in the dialog.
@@ -149,7 +149,7 @@ kdialog, and PowerShell. Those paths are covered by fake-runner tests only.
 
 ## Secret scrubbing (`internal/dlp`)
 
-Wired in `cmd/mcp-guard` as `proxy.Spec.Filter = dlp.New().Filter`. Always on for now.
+Wired in `cmd/airlock` as `proxy.Spec.Filter = dlp.New().Filter`. Always on for now.
 
 **What is scrubbed**
 - `result` and `error` of responses to `tools/call` and `resources/read`.
@@ -212,10 +212,10 @@ generic one.
 
 ```bash
 # Build
-go build -o mcp-guard ./cmd/mcp-guard
+go build -o airlock ./cmd/airlock
 
 # Run as a proxy (the MCP client spawns this command in place of the server)
-./mcp-guard -config mcp-guard.yaml
+./airlock -config airlock.yaml
 
 # All tests, race detector on (required before any change is called done)
 go test -race -count=1 ./...
@@ -233,7 +233,7 @@ Manual smoke test with `cat` as a passthrough server:
 
 ```bash
 printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' \
-  | ./mcp-guard -config <(printf 'downstream:\n  command: cat\n')
+  | ./airlock -config <(printf 'downstream:\n  command: cat\n')
 ```
 
 Stdout must equal the input, and stderr must be empty.
@@ -265,7 +265,7 @@ Stdout must equal the input, and stderr must be empty.
   a destructive command from safe-looking arguments will not match. Treat rules as guardrails, not
   a sandbox.
 - Windows MessageBox labels are Yes/No, so the dialog reads "Yes" for Approve.
-- The module path is a placeholder: `mcp-guard`. Change it before publishing.
+- The module path is a placeholder: `airlock`. Change it before publishing.
 
 ## Git workflow
 

@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"mcp-guard/internal/proxy"
+	"airlock/internal/proxy"
 )
 
 // scriptedApprover simulates the human. It answers each Approve call with the

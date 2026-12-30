@@ -7,7 +7,7 @@ import (
 	"sync"
 	"time"
 
-	"mcp-guard/internal/jsonrpc"
+	"airlock/internal/jsonrpc"
 )
 
 // Direction says which way a message travelled through the proxy.

@@ -1,8 +1,8 @@
-# Copy to mcp-guard.yaml in the directory where you run mcp-guard.
+# Copy to airlock.yaml in the directory where you run airlock.
 
 # Every intercepted JSON-RPC message is appended here as one JSON line.
 # This file holds raw protocol traffic, so keep it private.
-log_file: mcp-guard.log
+log_file: airlock.log
 
 # How long an approval dialog waits before the call is denied.
 ask_timeout: 30s
@@ -35,7 +35,7 @@ policy:
           regex: "^rm -rf ./dist$"
       action: allow             # explicit allow overrides the default ask
 
-# The single downstream stdio MCP server that mcp-guard spawns.
+# The single downstream stdio MCP server that airlock spawns.
 downstream:
   command: npx
   args: ["-y", "@modelcontextprotocol/server-filesystem", "/Users/you/projects"]
