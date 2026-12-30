@@ -142,19 +142,65 @@ func TestDecideUnknownID(t *testing.T) {
 	}
 }
 
-func TestSimulateEmitsRedactedAndBlocked(t *testing.T) {
+func TestSimulateScenarios(t *testing.T) {
 	h := NewHub(nil)
-	h.Simulate()
-	var sawRedacted, sawBlocked bool
-	for _, e := range h.Snapshot() {
-		if !e.Simulated {
-			t.Errorf("simulated event not marked: %+v", e)
-		}
-		sawRedacted = sawRedacted || e.Status == event.Redacted
-		sawBlocked = sawBlocked || e.Status == event.Blocked
+	if err := h.Simulate(ScenarioEnvLeak); err != nil {
+		t.Fatal(err)
 	}
-	if !sawRedacted || !sawBlocked {
-		t.Errorf("redacted=%v blocked=%v", sawRedacted, sawBlocked)
+	if err := h.Simulate(ScenarioRmRf); err != nil {
+		t.Fatal(err)
+	}
+	evs := h.Snapshot()
+	if len(evs) != 2 || evs[0].Status != event.Redacted || evs[1].Status != event.Blocked {
+		t.Fatalf("events = %+v", evs)
+	}
+	for _, e := range evs {
+		if !e.Simulated {
+			t.Errorf("event not marked simulated: %+v", e)
+		}
+	}
+	if err := h.Simulate("nope"); err == nil {
+		t.Error("unknown scenario accepted")
+	}
+}
+
+func TestSimulatedPromptApproveThenNoDoubleResolve(t *testing.T) {
+	h := NewHub(nil)
+	if err := h.Simulate(ScenarioSudoPrompt); err != nil {
+		t.Fatal(err)
+	}
+	pending := h.Status().Pending
+	if len(pending) != 1 || pending[0].ID == "" {
+		t.Fatalf("pending = %+v", pending)
+	}
+	id := pending[0].ID
+	if !h.Decide(id, true) {
+		t.Fatal("simulated prompt not resolved by approve")
+	}
+	if h.Decide(id, false) {
+		t.Error("simulated prompt resolved twice")
+	}
+	if len(h.Status().Pending) != 0 {
+		t.Error("prompt still pending after approve")
+	}
+	evs := h.Snapshot()
+	if last := evs[len(evs)-1]; last.Status != event.Allowed || last.Outcome != "approved" {
+		t.Errorf("final event = %+v", last)
+	}
+}
+
+func TestSimulatedPromptTimeoutIsDenial(t *testing.T) {
+	h := NewHub(nil)
+	if err := h.Simulate(ScenarioSudoPrompt); err != nil {
+		t.Fatal(err)
+	}
+	id := h.Status().Pending[0].ID
+	if !h.resolveSim(id, false, "timeout") {
+		t.Fatal("timeout did not resolve the prompt")
+	}
+	evs := h.Snapshot()
+	if last := evs[len(evs)-1]; last.Status != event.Blocked || last.Outcome != "timeout" {
+		t.Errorf("final event = %+v", last)
 	}
 }
 
@@ -291,12 +337,16 @@ func TestApproveUnknownIDIs404(t *testing.T) {
 
 func TestSimulateEndpointEmits(t *testing.T) {
 	hub, srv := newTestServer(t)
-	req := browserReq(t, http.MethodPost, srv.URL+"/api/simulate", "")
+	req := browserReq(t, http.MethodPost, srv.URL+"/api/simulate", `{"scenario":"rm-rf"}`)
 	if resp := do(t, req); resp.StatusCode != http.StatusAccepted {
 		t.Fatalf("status %d", resp.StatusCode)
 	}
-	if len(hub.Snapshot()) != 2 {
-		t.Errorf("simulate emitted %d events, want 2", len(hub.Snapshot()))
+	if len(hub.Snapshot()) != 1 {
+		t.Errorf("simulate emitted %d events, want 1", len(hub.Snapshot()))
+	}
+	bad := browserReq(t, http.MethodPost, srv.URL+"/api/simulate", `{"scenario":"bogus"}`)
+	if resp := do(t, bad); resp.StatusCode != http.StatusBadRequest {
+		t.Errorf("unknown scenario status %d, want 400", resp.StatusCode)
 	}
 }
 

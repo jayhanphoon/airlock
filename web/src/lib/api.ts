@@ -26,6 +26,14 @@ export async function decide(id: string, approve: boolean): Promise<void> {
   );
 }
 
-export async function simulate(): Promise<void> {
-  await check(await fetch("/api/simulate", { method: "POST", headers: UI_HEADER }));
+export type Scenario = "env-leak" | "rm-rf" | "sudo-prompt";
+
+export async function simulate(scenario: Scenario): Promise<void> {
+  await check(
+    await fetch("/api/simulate", {
+      method: "POST",
+      headers: UI_HEADER,
+      body: JSON.stringify({ scenario }),
+    }),
+  );
 }

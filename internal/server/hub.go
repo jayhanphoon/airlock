@@ -6,8 +6,11 @@ package server
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"sync"
 	"time"
 
@@ -64,28 +67,30 @@ type Status struct {
 
 // Hub is the in-process dashboard state.
 type Hub struct {
-	mu       sync.Mutex
-	started  time.Time
-	defaults []RuleInfo
-	recent   []event.Event
-	servers  map[string]ServerInfo
-	pending  map[string]event.Event   // open ASKED prompts, by id
-	waiters  map[string]chan bool     // hub-side approvals waiting for a decision
-	subs     map[chan []byte]struct{} // browser connections
-	metrics  Metrics
-	latSum   float64
-	latCount int
+	mu         sync.Mutex
+	started    time.Time
+	defaults   []RuleInfo
+	recent     []event.Event
+	servers    map[string]ServerInfo
+	pending    map[string]event.Event   // open ASKED prompts, by id
+	waiters    map[string]chan bool     // hub-side approvals waiting for a decision
+	subs       map[chan []byte]struct{} // browser connections
+	simPrompts map[string]bool          // simulated prompts still open
+	metrics    Metrics
+	latSum     float64
+	latCount   int
 }
 
 // NewHub returns an empty hub. defaults is the built-in rule list shown in the status.
 func NewHub(defaults []RuleInfo) *Hub {
 	return &Hub{
-		started:  time.Now(),
-		defaults: defaults,
-		servers:  make(map[string]ServerInfo),
-		pending:  make(map[string]event.Event),
-		waiters:  make(map[string]chan bool),
-		subs:     make(map[chan []byte]struct{}),
+		started:    time.Now(),
+		defaults:   defaults,
+		servers:    make(map[string]ServerInfo),
+		pending:    make(map[string]event.Event),
+		waiters:    make(map[string]chan bool),
+		simPrompts: make(map[string]bool),
+		subs:       make(map[chan []byte]struct{}),
 	}
 }
 
@@ -163,7 +168,7 @@ func (h *Hub) Decide(id string, approve bool) bool {
 	}
 	h.mu.Unlock()
 	if !ok {
-		return false
+		return h.resolveSim(id, approve, "")
 	}
 	ch <- approve // buffered, and only one sender per id
 	return true
@@ -212,21 +217,89 @@ func (h *Hub) Snapshot() []event.Event {
 	return append([]event.Event(nil), h.recent...)
 }
 
-// Simulate emits fake REDACTED and BLOCKED events so the dashboard can be
-// tested without touching a real tool call. The events are marked Simulated.
-// They never reach a downstream server and never resolve a real prompt.
-func (h *Hub) Simulate() {
+// Scenarios are the fake traffic that Simulate can produce.
+const (
+	ScenarioEnvLeak    = "env-leak"    // a response with secrets removed
+	ScenarioRmRf       = "rm-rf"       // a root delete, blocked by rule
+	ScenarioSudoPrompt = "sudo-prompt" // an approval prompt the user can answer
+	simPromptTimeout   = 30 * time.Second
+)
+
+// Simulate emits fake traffic for a demo scenario. Events are marked Simulated
+// and never reach a downstream server. A simulated prompt is answered through
+// Decide like a real one. If nobody answers, it times out and is denied.
+func (h *Hub) Simulate(scenario string) error {
 	now := time.Now()
-	h.Emit(event.Event{
-		Status: event.Redacted, Server: "demo", Tool: "read_file", Method: "tools/call",
-		Redacted: 2, Preview: "[REDACTED_BY_AIRLOCK]", LatencyMs: 4.2,
-		Timestamp: now, Simulated: true,
-	})
-	h.Emit(event.Event{
-		Status: event.Blocked, Outcome: "blocked", Server: "demo", Tool: "run_shell", Method: "tools/call",
-		Rule: "block-recursive-root-delete", Reason: "recursive delete of the root or home directory",
-		Timestamp: now, Simulated: true,
-	})
+	switch scenario {
+	case ScenarioEnvLeak:
+		h.Emit(event.Event{
+			Status: event.Redacted, Server: "demo", Tool: "read_file", Method: "tools/call",
+			Redacted: 3, Reason: "OPENAI_API_KEY, AWS_SECRET_ACCESS_KEY, DATABASE_URL password",
+			LatencyMs: 3.1, Timestamp: now, Simulated: true,
+		})
+	case ScenarioRmRf:
+		h.Emit(event.Event{
+			Status: event.Blocked, Outcome: "blocked", Server: "demo", Tool: "run_shell", Method: "tools/call",
+			Rule: "block-recursive-root-delete", Reason: "recursive delete of the root or home directory is never allowed",
+			Preview: "rm -rf /", Timestamp: now, Simulated: true,
+		})
+	case ScenarioSudoPrompt:
+		id, err := simID()
+		if err != nil {
+			return err
+		}
+		deadline := now.Add(simPromptTimeout)
+		h.mu.Lock()
+		h.simPrompts[id] = true
+		h.mu.Unlock()
+		h.Emit(event.Event{
+			ID: id, Status: event.Asked, Server: "demo", Tool: "run_shell", Method: "tools/call",
+			Rule: "ask-destructive-shell", Reason: "destructive shell command (sudo)",
+			Preview: "sudo chmod -R 777 /etc", Deadline: &deadline, Timestamp: now, Simulated: true,
+		})
+		time.AfterFunc(simPromptTimeout, func() { h.resolveSim(id, false, "timeout") })
+	default:
+		return fmt.Errorf("unknown scenario %q", scenario)
+	}
+	return nil
+}
+
+// resolveSim closes a simulated prompt if it is still open. The first caller
+// wins, so the timer and a user's answer cannot both resolve it. An empty
+// outcome means the user answered: approve or deny.
+func (h *Hub) resolveSim(id string, approve bool, outcome string) bool {
+	h.mu.Lock()
+	if !h.simPrompts[id] {
+		h.mu.Unlock()
+		return false
+	}
+	delete(h.simPrompts, id)
+	h.mu.Unlock()
+
+	if outcome == "" {
+		outcome = "denied"
+		if approve {
+			outcome = "approved"
+		}
+	}
+	h.Emit(event.Event{ID: id, Status: event.Asked, Outcome: outcome, Server: "demo",
+		Tool: "run_shell", Method: "tools/call", Simulated: true})
+	if approve {
+		h.Emit(event.Event{Status: event.Allowed, Outcome: outcome, Server: "demo", Tool: "run_shell",
+			Method: "tools/call", LatencyMs: 12, Simulated: true})
+	} else {
+		h.Emit(event.Event{Status: event.Blocked, Outcome: outcome, Server: "demo", Tool: "run_shell",
+			Method: "tools/call", Reason: "the simulated call did not run", Simulated: true})
+	}
+	return true
+}
+
+func simID() (string, error) {
+	b := make([]byte, 8)
+	if _, err := rand.Read(b); err != nil {
+		return "", err
+	}
+	return "sim-" + hex.EncodeToString(b), nil
 }
 
 // message is one frame sent to browsers.

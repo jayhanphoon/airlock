@@ -1,3 +1,4 @@
+import { AnimatePresence, motion } from "framer-motion";
 import { ChevronDown, Server } from "lucide-react";
 import { useState } from "react";
 import type { RuleInfo, ServerInfo } from "../lib/types";
@@ -7,25 +8,28 @@ interface Props {
   defaults: RuleInfo[];
 }
 
-// ServerList shows the downstream servers with a live proxy, their rules, and
-// the built-in defaults.
+// ServerList shows the downstream servers with a live proxy, their rules, and the built-in defaults.
 export default function ServerList({ servers, defaults }: Props) {
   return (
-    <section className="rounded-xl border border-zinc-800 bg-zinc-900/60">
-      <header className="border-b border-zinc-800 px-4 py-3">
+    <section className="glass rounded-xl border border-zinc-800/80">
+      <header className="border-b border-zinc-800/80 px-4 py-3">
         <h2 className="text-sm font-medium text-zinc-200">Servers</h2>
       </header>
-      <div className="divide-y divide-zinc-800/70">
+      <div className="divide-y divide-zinc-800/60">
         {servers.length === 0 && (
           <p className="px-4 py-6 text-sm text-zinc-500">
-            No proxy is connected. Run a wrapped client, or start one with <code className="font-mono">--ui</code>.
+            No proxy is connected. Run a wrapped client, or start one with <code className="font-mono-ui">--ui</code>.
           </p>
         )}
-        {servers.map((s) => (
-          <ServerRow key={s.name} server={s} />
-        ))}
+        <AnimatePresence initial={false}>
+          {servers.map((s) => (
+            <motion.div key={s.name} initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} exit={{ opacity: 0, height: 0 }}>
+              <ServerRow server={s} />
+            </motion.div>
+          ))}
+        </AnimatePresence>
       </div>
-      <details className="group border-t border-zinc-800">
+      <details className="group border-t border-zinc-800/80">
         <summary className="flex cursor-pointer list-none items-center justify-between px-4 py-3 text-sm text-zinc-300">
           Built-in rules ({defaults.length})
           <ChevronDown className="size-4 text-zinc-500 transition group-open:rotate-180" aria-hidden />
@@ -52,9 +56,9 @@ function ServerRow({ server }: { server: ServerInfo }) {
             <span className="relative inline-flex size-2 rounded-full bg-emerald-400" />
           </span>
           <Server className="size-4 text-zinc-500" aria-hidden />
-          <span className="font-mono">{server.name}</span>
+          <span className="font-mono-ui">{server.name}</span>
         </span>
-        <span className="text-xs text-zinc-500">{server.rules.length} rules</span>
+        <span className="font-mono-ui text-[11px] text-zinc-500">{server.rules.length} rules</span>
       </button>
       {open && <RuleList rules={server.rules} />}
     </div>
@@ -71,7 +75,7 @@ function RuleList({ rules }: { rules: RuleInfo[] }) {
             {r.name || "(unnamed)"}
             {r.tool && <span className="text-zinc-500"> · {r.tool}</span>}
           </span>
-          <span className={`shrink-0 font-mono uppercase ${actionTone(r.action)}`}>{r.action}</span>
+          <span className={`font-mono-ui shrink-0 uppercase ${actionTone(r.action)}`}>{r.action}</span>
         </li>
       ))}
     </ul>

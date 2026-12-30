@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from "framer-motion";
-import { ShieldQuestion } from "lucide-react";
+import { Keyboard, ShieldQuestion } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { AirlockEvent } from "../lib/types";
 
@@ -8,27 +8,45 @@ interface Props {
   onRespond: (id: string, approve: boolean) => void;
 }
 
-// ApprovalModal asks about the oldest open prompt. Deny is the default. Escape
-// denies. The native OS dialog may answer first; then this closes on its own.
+const URGENT_MS = 10_000;
+
+// ApprovalModal asks about the oldest open prompt. Shortcuts: Y approves, N or
+// Escape denies. Deny is the focused default. The glow is amber while the
+// prompt waits and turns red in its last ten seconds. The native OS dialog may
+// answer first; then this closes on its own.
 export default function ApprovalModal({ prompt, onRespond }: Props) {
   const now = useNow(250);
   const id = prompt?.id;
+  const remaining = prompt?.deadline ? new Date(prompt.deadline).getTime() - now : Infinity;
+  const urgent = remaining <= URGENT_MS;
 
   useEffect(() => {
     if (!id) return;
     const onKey = (ev: KeyboardEvent) => {
-      if (ev.key === "Escape") onRespond(id, false);
+      if (ev.repeat || ev.ctrlKey || ev.metaKey || ev.altKey) return;
+      const k = ev.key.toLowerCase();
+      if (k === "y") {
+        ev.preventDefault();
+        onRespond(id, true);
+      } else if (k === "n" || ev.key === "Escape") {
+        ev.preventDefault();
+        onRespond(id, false);
+      }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [id, onRespond]);
+
+  const glow = urgent
+    ? ["0 0 0 1px rgba(244,63,94,.45), 0 0 24px 0 rgba(244,63,94,.25)", "0 0 0 1px rgba(244,63,94,.7), 0 0 48px 6px rgba(244,63,94,.45)"]
+    : ["0 0 0 1px rgba(245,158,11,.4), 0 0 24px 0 rgba(245,158,11,.2)", "0 0 0 1px rgba(245,158,11,.7), 0 0 48px 6px rgba(245,158,11,.4)"];
 
   return (
     <AnimatePresence>
       {prompt && (
         <motion.div
           key="scrim"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-sm"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
@@ -38,14 +56,26 @@ export default function ApprovalModal({ prompt, onRespond }: Props) {
         >
           <motion.div
             key={prompt.id}
-            className="w-full max-w-md rounded-2xl border border-amber-500/30 bg-zinc-900 p-6 shadow-2xl"
-            initial={{ opacity: 0, scale: 0.96, y: 8 }}
+            className={`relative w-full max-w-md rounded-2xl border bg-zinc-950/90 p-6 backdrop-blur-xl ${
+              urgent ? "border-rose-500/50" : "border-amber-500/40"
+            }`}
+            initial={{ opacity: 0, scale: 0.9, y: 16 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.98 }}
-            transition={{ type: "spring", stiffness: 380, damping: 30 }}
+            exit={{ opacity: 0, scale: 0.96 }}
+            transition={{
+              type: "spring",
+              stiffness: 320,
+              damping: 26,
+            }}
           >
+            <motion.div
+              aria-hidden
+              className="pointer-events-none absolute inset-0 rounded-2xl"
+              animate={{ boxShadow: glow }}
+              transition={{ duration: 1.4, repeat: Infinity, repeatType: "reverse", ease: "easeInOut" }}
+            />
             <div className="flex items-start gap-3">
-              <div className="rounded-lg bg-amber-500/15 p-2 text-amber-300">
+              <div className={`rounded-lg p-2 ${urgent ? "bg-rose-500/15 text-rose-300" : "bg-amber-500/15 text-amber-300"}`}>
                 <ShieldQuestion className="size-5" aria-hidden />
               </div>
               <div className="min-w-0 flex-1">
@@ -53,21 +83,23 @@ export default function ApprovalModal({ prompt, onRespond }: Props) {
                   Approve this tool call?
                 </h3>
                 <p className="mt-1 text-sm text-zinc-400">
-                  An AI assistant wants to run <span className="font-mono text-zinc-200">{prompt.tool}</span> on{" "}
+                  An AI assistant wants to run <span className="font-mono-ui text-zinc-200">{prompt.tool}</span> on{" "}
                   <span className="text-zinc-200">{prompt.server}</span>.
                 </p>
               </div>
             </div>
 
-            <dl className="mt-5 space-y-2 rounded-xl bg-zinc-950/60 p-4 text-sm">
+            <dl className="mt-5 space-y-2 rounded-xl border border-zinc-800/80 bg-zinc-900/60 p-4 text-sm">
               {prompt.rule && <Row label="Rule" value={prompt.rule} />}
               {prompt.reason && <Row label="Why" value={prompt.reason} />}
               {prompt.preview && <Row label="Matched" value={prompt.preview} mono />}
             </dl>
 
-            <div className="mt-4 flex items-center justify-between text-xs text-zinc-500">
-              <span>{countdown(prompt.deadline, now)}</span>
-              <span>Esc denies</span>
+            <div className="mt-4 flex items-center justify-between text-xs">
+              <span className={`font-mono-ui ${urgent ? "text-rose-300" : "text-zinc-500"}`}>{countdown(remaining)}</span>
+              <span className="inline-flex items-center gap-1 text-zinc-500">
+                <Keyboard className="size-3.5" aria-hidden /> Y approve · N / Esc deny
+              </span>
             </div>
 
             <div className="mt-4 grid grid-cols-2 gap-3">
@@ -75,16 +107,16 @@ export default function ApprovalModal({ prompt, onRespond }: Props) {
                 type="button"
                 autoFocus
                 onClick={() => onRespond(prompt.id!, false)}
-                className="rounded-lg border border-zinc-700 bg-zinc-800 px-4 py-2.5 text-sm font-medium text-zinc-100 transition hover:bg-zinc-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400"
+                className="group flex items-center justify-center gap-2 rounded-lg border border-zinc-700 bg-zinc-800/80 px-4 py-2.5 text-sm font-medium text-zinc-100 transition hover:bg-zinc-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400"
               >
-                Deny
+                Deny <kbd className="font-mono-ui rounded bg-zinc-900 px-1.5 text-[11px] text-zinc-400">N</kbd>
               </button>
               <button
                 type="button"
                 onClick={() => onRespond(prompt.id!, true)}
-                className="rounded-lg bg-emerald-500 px-4 py-2.5 text-sm font-semibold text-zinc-950 transition hover:bg-emerald-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300"
+                className="flex items-center justify-center gap-2 rounded-lg bg-emerald-500 px-4 py-2.5 text-sm font-semibold text-zinc-950 transition hover:bg-emerald-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300"
               >
-                Approve
+                Approve <kbd className="font-mono-ui rounded bg-emerald-600/30 px-1.5 text-[11px] text-zinc-900">Y</kbd>
               </button>
             </div>
           </motion.div>
@@ -98,7 +130,7 @@ function Row({ label, value, mono }: { label: string; value: string; mono?: bool
   return (
     <div className="grid grid-cols-[5rem_1fr] gap-2">
       <dt className="text-zinc-500">{label}</dt>
-      <dd className={`break-words text-zinc-200 ${mono ? "font-mono text-xs" : ""}`}>{value}</dd>
+      <dd className={`break-words text-zinc-200 ${mono ? "font-mono-ui text-xs" : ""}`}>{value}</dd>
     </div>
   );
 }
@@ -112,9 +144,8 @@ function useNow(everyMs: number): number {
   return now;
 }
 
-function countdown(deadline: string | undefined, now: number): string {
-  if (!deadline) return "";
-  const ms = new Date(deadline).getTime() - now;
-  if (ms <= 0) return "Time is up. This will be denied.";
-  return `Denied automatically in ${Math.ceil(ms / 1000)}s`;
+function countdown(remainingMs: number): string {
+  if (!Number.isFinite(remainingMs)) return "";
+  if (remainingMs <= 0) return "Time is up. This will be denied.";
+  return `Denied automatically in ${Math.ceil(remainingMs / 1000)}s`;
 }

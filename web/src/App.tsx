@@ -1,43 +1,34 @@
 import { motion } from "framer-motion";
-import { Play, ShieldCheck, Wifi, WifiOff } from "lucide-react";
-import { useState } from "react";
+import { ShieldCheck, Wifi, WifiOff } from "lucide-react";
 import ApprovalModal from "./components/ApprovalModal";
 import LiveTrafficFeed from "./components/LiveTrafficFeed";
 import MetricsBar from "./components/MetricsBar";
 import ServerList from "./components/ServerList";
+import SimulatePanel from "./components/SimulatePanel";
 import { useAirlock } from "./lib/useAirlock";
 
 export default function App() {
   const { connected, events, pending, status, error, respond, runSimulation } = useAirlock();
-  const [running, setRunning] = useState(false);
-
-  const simulate = async () => {
-    setRunning(true);
-    await runSimulation();
-    window.setTimeout(() => setRunning(false), 600);
-  };
 
   return (
-    <div className="min-h-screen bg-zinc-950">
-      <header className="sticky top-0 z-10 border-b border-zinc-800/80 bg-zinc-950/80 backdrop-blur">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
+    <div className="spotlight-grid min-h-screen">
+      <header className="sticky top-0 z-20 border-b border-zinc-800/80 bg-[#09090b]/70 backdrop-blur-xl">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-6 py-3.5">
           <div className="flex items-center gap-3">
-            <ShieldCheck className="size-5 text-emerald-400" aria-hidden />
-            <h1 className="text-base font-semibold tracking-tight">airlock</h1>
-            <span className="text-xs text-zinc-500">local MCP gateway</span>
-          </div>
-          <div className="flex items-center gap-4">
-            <ConnectionPill connected={connected} />
-            <motion.button
-              type="button"
-              onClick={simulate}
-              disabled={running || !connected}
-              whileTap={{ scale: 0.97 }}
-              className="inline-flex items-center gap-2 rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-1.5 text-sm text-zinc-200 transition hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-50"
+            <motion.div
+              initial={{ rotate: -12, scale: 0.8 }}
+              animate={{ rotate: 0, scale: 1 }}
+              transition={{ type: "spring", stiffness: 300, damping: 16 }}
+              className="rounded-lg bg-emerald-500/15 p-1.5 ring-1 ring-emerald-500/30"
             >
-              <Play className="size-3.5" aria-hidden />
-              Run simulation
-            </motion.button>
+              <ShieldCheck className="size-4 text-emerald-400" aria-hidden />
+            </motion.div>
+            <h1 className="text-[15px] font-semibold tracking-tight">airlock</h1>
+            <span className="hidden text-xs text-zinc-500 sm:inline">local MCP gateway</span>
+          </div>
+          <div className="flex flex-wrap items-center gap-3">
+            <SimulatePanel disabled={!connected} onRun={runSimulation} />
+            <ConnectionPill connected={connected} />
           </div>
         </div>
       </header>
@@ -63,14 +54,14 @@ export default function App() {
 function ConnectionPill({ connected }: { connected: boolean }) {
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs ring-1 ring-inset ${
+      className={`font-mono-ui inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] ring-1 ring-inset ${
         connected
-          ? "bg-emerald-500/10 text-emerald-300 ring-emerald-500/30"
-          : "bg-zinc-800 text-zinc-400 ring-zinc-700"
+          ? "bg-emerald-500/10 text-emerald-300 ring-emerald-500/25"
+          : "bg-zinc-800/80 text-zinc-400 ring-zinc-700"
       }`}
     >
       {connected ? <Wifi className="size-3.5" aria-hidden /> : <WifiOff className="size-3.5" aria-hidden />}
-      {connected ? "live" : "reconnecting"}
+      {connected ? "LIVE" : "RECONNECTING"}
     </span>
   );
 }

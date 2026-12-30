@@ -173,9 +173,20 @@ func (h *Handler) approve(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"id": id, "approved": body.Approve})
 }
 
+type simulateBody struct {
+	Scenario string `json:"scenario"`
+}
+
 func (h *Handler) simulate(w http.ResponseWriter, r *http.Request) {
-	h.hub.Simulate()
-	writeJSON(w, http.StatusAccepted, map[string]string{"status": "simulated"})
+	var body simulateBody
+	if !decode(w, r, &body) {
+		return
+	}
+	if err := h.hub.Simulate(body.Scenario); err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	writeJSON(w, http.StatusAccepted, map[string]string{"status": "simulated", "scenario": body.Scenario})
 }
 
 // ingestBody is one message from a proxy. Kind is "event", "server_up" or "server_down".

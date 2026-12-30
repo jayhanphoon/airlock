@@ -6,39 +6,45 @@ interface Props {
   events: AirlockEvent[];
 }
 
-// LiveTrafficFeed lists recent events, newest first.
+// LiveTrafficFeed lists recent events, newest first. popLayout lets new rows
+// slide and scale in while the rest of the list glides to make room.
 export default function LiveTrafficFeed({ events }: Props) {
   const rows = events.slice().reverse().slice(0, 200);
+  const keys = stableKeys(rows);
   return (
-    <section className="flex min-h-0 flex-col rounded-xl border border-zinc-800 bg-zinc-900/60">
-      <header className="flex items-center justify-between border-b border-zinc-800 px-4 py-3">
+    <section className="glass flex min-h-0 flex-col rounded-xl border border-zinc-800/80">
+      <header className="flex items-center justify-between border-b border-zinc-800/80 px-4 py-3">
         <h2 className="text-sm font-medium text-zinc-200">Live traffic</h2>
-        <span className="text-xs text-zinc-500">{events.length} events</span>
+        <span className="font-mono-ui text-[11px] text-zinc-500">{events.length} events</span>
       </header>
-      <ul className="max-h-[60vh] flex-1 divide-y divide-zinc-800/70 overflow-y-auto">
-        <AnimatePresence initial={false}>
+      <ul className="max-h-[60vh] flex-1 overflow-y-auto">
+        <AnimatePresence mode="popLayout" initial={false}>
           {rows.map((e, i) => (
             <motion.li
-              key={`${e.timestamp}-${i}-${e.id ?? ""}-${e.status}`}
-              layout="position"
-              initial={{ opacity: 0, x: -8 }}
-              animate={{ opacity: 1, x: 0 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.2 }}
-              className="grid grid-cols-[auto_1fr_auto] items-start gap-3 px-4 py-2.5 text-sm"
+              key={keys[i]}
+              layout
+              initial={{ opacity: 0, x: -16, scale: 0.96 }}
+              animate={{ opacity: 1, x: 0, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.96 }}
+              transition={{ type: "spring", stiffness: 420, damping: 34 }}
+              className="grid grid-cols-[auto_1fr_auto] items-start gap-3 border-b border-zinc-800/60 px-4 py-2.5 text-sm last:border-b-0"
             >
               <div className="pt-0.5">
                 <StatusBadge status={e.status} />
               </div>
               <div className="min-w-0">
                 <div className="truncate text-zinc-100">
-                  <span className="font-mono">{e.tool || e.method || "—"}</span>
+                  <span className="font-mono-ui">{e.tool || e.method || "—"}</span>
                   <span className="text-zinc-500"> · {e.server}</span>
-                  {e.simulated && <span className="ml-2 text-[11px] text-zinc-500">simulated</span>}
+                  {e.simulated && (
+                    <span className="ml-2 rounded bg-zinc-800 px-1.5 py-px text-[10px] uppercase tracking-wider text-zinc-400">
+                      sim
+                    </span>
+                  )}
                 </div>
                 <div className="truncate text-xs text-zinc-400">{describe(e)}</div>
               </div>
-              <div className="whitespace-nowrap text-right font-mono text-[11px] text-zinc-500">
+              <div className="font-mono-ui whitespace-nowrap text-right text-[11px] text-zinc-500">
                 <div>{new Date(e.timestamp).toLocaleTimeString()}</div>
                 {e.latency_ms > 0 && <div>{e.latency_ms.toFixed(1)} ms</div>}
               </div>
@@ -46,8 +52,8 @@ export default function LiveTrafficFeed({ events }: Props) {
           ))}
         </AnimatePresence>
         {rows.length === 0 && (
-          <li className="px-4 py-10 text-center text-sm text-zinc-500">
-            No traffic yet. Start a wrapped client, or press “Run simulation”.
+          <li className="px-4 py-12 text-center text-sm text-zinc-500">
+            No traffic yet. Start a wrapped client, or fire a scenario above.
           </li>
         )}
       </ul>
@@ -55,12 +61,25 @@ export default function LiveTrafficFeed({ events }: Props) {
   );
 }
 
-// describe gives one line of context for an event. It never shows argument
-// values, only rule names, reasons, outcomes and counts.
+// stableKeys gives each row a key from its content, plus a count for repeats.
+// Keys must not depend on position: a new event shifts every row down, and a
+// positional key would re-animate the whole list.
+function stableKeys(rows: AirlockEvent[]): string[] {
+  const seen = new Map<string, number>();
+  return rows.map((e) => {
+    const base = `${e.timestamp}|${e.status}|${e.id ?? ""}|${e.outcome ?? ""}|${e.server}|${e.tool ?? ""}`;
+    const n = seen.get(base) ?? 0;
+    seen.set(base, n + 1);
+    return `${base}#${n}`;
+  });
+}
+
+// describe gives one line of context. It never shows argument values, only
+// rule names, reasons, outcomes and counts.
 function describe(e: AirlockEvent): string {
   switch (e.status) {
     case "REDACTED":
-      return `${e.redacted} secret${e.redacted === 1 ? "" : "s"} removed from the response`;
+      return [`${e.redacted} secret${e.redacted === 1 ? "" : "s"} removed`, e.reason].filter(Boolean).join(" · ");
     case "BLOCKED":
       return [e.outcome, e.rule && `rule ${e.rule}`, e.reason].filter(Boolean).join(" · ") || "blocked";
     case "ASKED":

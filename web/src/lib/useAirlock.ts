@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { decide, fetchStatus, simulate } from "./api";
+import { decide, fetchStatus, simulate, type Scenario } from "./api";
 import type { AirlockEvent, StatusResponse, StreamFrame } from "./types";
 
 const MAX_EVENTS = 300;
@@ -12,7 +12,7 @@ export interface AirlockState {
   status: StatusResponse | null;
   error: string | null;
   respond: (id: string, approve: boolean) => Promise<void>;
-  runSimulation: () => Promise<void>;
+  runSimulation: (scenario: Scenario) => Promise<void>;
 }
 
 // derivePending returns the ASKED prompts with no outcome yet. The gate sends
@@ -105,9 +105,9 @@ export function useAirlock(): AirlockState {
     [],
   );
 
-  const runSimulation = useCallback(async () => {
+  const runSimulation = useCallback(async (scenario: Scenario) => {
     try {
-      await simulate();
+      await simulate(scenario);
     } catch (e) {
       setError(errorText(e));
     }
