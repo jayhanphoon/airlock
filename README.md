@@ -7,9 +7,7 @@ talks to. It scrubs secrets from tool results before the model sees them, asks y
 destructive tool calls run, and shows everything on a live local dashboard. Nothing leaves your
 machine: no cloud component, no telemetry.
 
-![Airlock Demo](./docs/demo.gif)
 
-> The demo GIF is a placeholder. Record it with the dashboard's **Simulate** pills and save it as `docs/demo.gif`.
 
 ## Key features
 
