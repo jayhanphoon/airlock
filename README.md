@@ -29,6 +29,22 @@ machine: no cloud component, no telemetry.
 
 ## Quickstart
 
+Install the latest release (macOS or Linux, amd64 or arm64). The script checks the download against
+the release checksums before it installs:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/jayhanphoon/airlock/main/install.sh | sh
+```
+
+Then wrap your MCP servers and open the dashboard:
+
+```bash
+airlock --auto-wrap
+airlock ui
+```
+
+To build from a clone instead:
+
 ```bash
 # Build with the dashboard embedded (needs Go and Node, for the web build)
 npm --prefix web ci && npm --prefix web run build
