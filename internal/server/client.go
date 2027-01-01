@@ -15,7 +15,13 @@ import (
 	"github.com/jayhanphoon/airlock/internal/policy"
 )
 
-const clientQueue = 256 // queued messages before events are dropped rather than slow the proxy
+const (
+	clientQueue = 256 // queued messages before events are dropped rather than slow the proxy
+	// ingestTimeout bounds one event post. It does not apply to Approve: a human
+	// may take the whole approval window to answer, and that wait is bounded by
+	// the caller's context instead.
+	ingestTimeout = 3 * time.Second
+)
 
 // Client publishes a proxy's events to a hub running in another process. It
 // implements Dashboard.
@@ -80,8 +86,11 @@ func (c *Client) run() {
 	defer close(c.done)
 	for m := range c.queue {
 		// Best effort. A failed send is not retried, because the traffic log
-		// still has every event.
-		_ = c.post(context.Background(), "/api/ingest", m, nil)
+		// still has every event. The timeout keeps a hung hub from stalling the
+		// queue until it fills and events start being dropped.
+		ctx, cancel := context.WithTimeout(context.Background(), ingestTimeout)
+		_ = c.post(ctx, "/api/ingest", m, nil)
+		cancel()
 	}
 }
 

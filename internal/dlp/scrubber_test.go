@@ -153,6 +153,45 @@ func TestScrubTextKnownFormats(t *testing.T) {
 			in:   "session=kN4pQ8vR2mX7wZ9tB5cF1hJ6yL3sD0gA",
 			leak: "kN4pQ8vR2mX7wZ9tB5cF1hJ6yL3sD0gA",
 		},
+		{
+			name: "slack incoming webhook URL is redacted whole",
+			in:   "post to https://hooks.slack.com/services/T0000000/B0000000/FAKEFAKEFAKEFAKEFAKEFAKE now",
+			leak: "https://hooks.slack.com/services/T0000000/B0000000/FAKEFAKEFAKEFAKEFAKEFAKE",
+		},
+		{
+			name: "discord webhook URL is redacted whole",
+			in:   "notify https://discord.com/api/webhooks/123456789012345678/FakeTokenAbc_def-GHI",
+			leak: "https://discord.com/api/webhooks/123456789012345678/FakeTokenAbc_def-GHI",
+		},
+		{
+			name: "discordapp.com webhook with API version is redacted",
+			in:   "https://discordapp.com/api/v10/webhooks/123456789012345678/FakeTokenAbc_def",
+			leak: "FakeTokenAbc_def",
+		},
+		{
+			name:  "authorization basic header keeps the header name",
+			in:    "Authorization: Basic dXNlcjpzdXBlcnNlY3JldHBhc3M=",
+			leak:  "dXNlcjpzdXBlcnNlY3JldHBhc3M=",
+			keeps: "Authorization:",
+		},
+		{
+			name:  "authorization basic in JSON",
+			in:    `{"headers":{"Authorization": "Basic dXNlcjpzdXBlcnNlY3JldHBhc3M="}}`,
+			leak:  "dXNlcjpzdXBlcnNlY3JldHBhc3M=",
+			keeps: `"Authorization"`,
+		},
+		{
+			name:  "suffix token key is still redacted",
+			in:    "refresh_token: FakeRefreshValue123",
+			leak:  "FakeRefreshValue123",
+			keeps: "refresh_token:",
+		},
+		{
+			name:  "dotted auth.token key is still redacted",
+			in:    `{"auth.token": "FakeAuthValue456"}`,
+			leak:  "FakeAuthValue456",
+			keeps: `"auth.token"`,
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -178,6 +217,13 @@ func TestNoFalsePositives(t *testing.T) {
 		"The quick brown fox jumps over the lazy dog.",
 		"max_tokens: 4096",
 		"tokenizer.encode(text)",
+		`{"tokenizer": "gpt2-large"}`, // token is not the end of the key
+		`{"token_count": "1234567"}`,  // counts are not credentials
+		"token_count: 1234567",
+		"token_type: Bearer",
+		`{"tokens_used": "9876543"}`,
+		"Content-Type: application/json",                  // Authorization-like header names are not Basic auth
+		"authorization: none required here",               // not the Basic scheme
 		"password: short",                                 // value under 6 chars
 		"commit 3f786850e387550fdab836ed7e6dc881de23001b", // git SHA-1
 		"sha256:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08", // SHA-256 digest

@@ -14,8 +14,10 @@ func DefaultRules() []RuleSpec {
 			Reason: "recursive delete of the root or home directory is never allowed",
 			Args: []ArgSpec{{
 				Path: "*",
-				// rm -rf / , rm -rf ~ , rm -fr $HOME (with optional trailing slash or glob)
-				Regex: `(?i)\brm\s+(-[a-z]*r[a-z]*|-[a-z]*f[a-z]*\s+-[a-z]*r[a-z]*|--recursive)\s+(-[a-z]+\s+)*(/\*?|~/?|\$HOME/?)(\s|$|;|&|\|)`,
+				// rm -rf / , rm -rf ~ , rm -fr $HOME, with an optional trailing slash or
+				// glob, optional single or double quotes around the target, and
+				// --no-preserve-root as an extra flag.
+				Regex: `(?i)\brm\s+(-[a-z]*r[a-z]*|-[a-z]*f[a-z]*\s+-[a-z]*r[a-z]*|--recursive)\s+(-[a-z]+\s+|--no-preserve-root\s+)*["']?(/\*?|~/?|\$HOME/?)["']?(\s|$|;|&|\|)`,
 			}},
 		},
 		{

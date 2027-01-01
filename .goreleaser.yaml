@@ -31,7 +31,10 @@ archives:
     format_overrides:
       - goos: windows
         formats: [zip]
+    # Listing files here can replace GoReleaser's defaults, so LICENSE is named
+    # explicitly. The MIT license requires its notice to travel with copies.
     files:
+      - LICENSE
       - README.md
       - examples/airlock.yaml
 

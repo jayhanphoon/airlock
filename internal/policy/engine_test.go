@@ -56,6 +56,68 @@ func TestBlockAndAllowRulesByToolGlob(t *testing.T) {
 	}
 }
 
+func TestGlobMatch(t *testing.T) {
+	tests := []struct {
+		pattern, name string
+		want          bool
+	}{
+		{"*", "github/search", true}, // '*' crosses '/'
+		{"*", "search", true},
+		{"*", "", true},
+		{"github/*", "github/search", true},
+		{"github/*", "github/issues/create", true},
+		{"github/*", "gitlab/search", false},
+		{"github/*", "github", false},
+		{"*/search", "github/search", true},
+		{"*/search", "github/search/deep", false},
+		{"db_*", "db_query", true},
+		{"db_*", "mydb_query", false},
+		{"db_?", "db_x", true},
+		{"db_?", "db_xy", false},
+		{"db_?", "db_", false},
+		{"shell", "shell", true},
+		{"shell", "shell2", false},
+		{"a*b*c", "aXXbYYc", true},
+		{"a*b*c", "aXXbYY", false},
+		{"*a*", "banana", true},
+		{"**", "x/y", true},
+		{"", "", true},
+		{"db_[", "db_[", true}, // no character classes: "[" is literal, so every pattern compiles
+		{"", "x", false},
+	}
+	for _, tc := range tests {
+		if got := globMatch(tc.pattern, tc.name); got != tc.want {
+			t.Errorf("globMatch(%q, %q) = %v, want %v", tc.pattern, tc.name, got, tc.want)
+		}
+	}
+}
+
+// A namespaced MCP tool name must not escape a rule that is meant to cover it.
+// With path.Match, "*" and "github/*" failed to match "github/search", so a
+// block rule silently did nothing.
+func TestToolGlobMatchesSlashNamespacedTools(t *testing.T) {
+	e := mustCompile(t, Spec{
+		IncludeDefaults: boolp(false),
+		Rules: []RuleSpec{
+			{Name: "block-github", Tool: "github/*", Action: "block"},
+			{Name: "ask-everything-else", Tool: "*", Action: "ask"},
+		},
+	})
+	if d := e.Evaluate("tools/call", call("github/search", `{}`)); d.Action != Block || d.Rule != "block-github" {
+		t.Errorf("github/search = %+v, want block by block-github", d)
+	}
+	if d := e.Evaluate("tools/call", call("gitlab/search", `{}`)); d.Action != Ask || d.Rule != "ask-everything-else" {
+		t.Errorf("gitlab/search = %+v, want ask by ask-everything-else", d)
+	}
+	e2 := mustCompile(t, Spec{
+		IncludeDefaults: boolp(false),
+		Rules:           []RuleSpec{{Name: "all-tools", Tool: "*", Action: "block"}},
+	})
+	if d := e2.Evaluate("tools/call", call("github/search", `{}`)); d.Action != Block {
+		t.Errorf("tool \"*\" did not match github/search: %+v", d)
+	}
+}
+
 func TestToolRegex(t *testing.T) {
 	e := mustCompile(t, Spec{IncludeDefaults: boolp(false), Rules: []RuleSpec{
 		{Name: "r", ToolRegex: `^(delete|remove)_`, Action: "ask"},
@@ -199,6 +261,11 @@ func TestDefaultRules(t *testing.T) {
 		{"rm -fr $HOME", `{"command":"rm -fr $HOME"}`, Block, "block-recursive-root-delete"},
 		{"rm -r -f /*", `{"command":"rm -r -f /*"}`, Block, "block-recursive-root-delete"},
 		{"rm -rf /tmp/x is not root", `{"command":"rm -rf /tmp/x"}`, Ask, "ask-destructive-shell"},
+		{"rm -rf double-quoted /", `{"command":"rm -rf \"/\""}`, Block, "block-recursive-root-delete"},
+		{"rm -rf single-quoted ~", `{"command":"rm -rf '~'"}`, Block, "block-recursive-root-delete"},
+		{"rm -rf quoted $HOME", `{"command":"rm -rf \"$HOME\""}`, Block, "block-recursive-root-delete"},
+		{"rm -rf --no-preserve-root /", `{"command":"rm -rf --no-preserve-root /"}`, Block, "block-recursive-root-delete"},
+		{"rm -rf quoted /tmp is not root", `{"command":"rm -rf \"/tmp/x\""}`, Ask, "ask-destructive-shell"},
 
 		// destructive SQL -> ask
 		{"DROP TABLE", `{"sql":"DROP TABLE users;"}`, Ask, "ask-destructive-sql"},
@@ -243,7 +310,6 @@ func TestCompileErrors(t *testing.T) {
 		{"missing action", Spec{IncludeDefaults: boolp(false), Rules: []RuleSpec{{Name: "x"}}}, "action is required"},
 		{"bad regex", Spec{IncludeDefaults: boolp(false), Rules: []RuleSpec{{Name: "x", Action: "ask", Args: []ArgSpec{{Path: "a", Regex: "("}}}}}, "regex"},
 		{"bad tool regex", Spec{IncludeDefaults: boolp(false), Rules: []RuleSpec{{Name: "x", Action: "ask", ToolRegex: "["}}}, "tool_regex"},
-		{"bad glob", Spec{IncludeDefaults: boolp(false), Rules: []RuleSpec{{Name: "x", Action: "ask", Tool: "db_["}}}, "tool glob"},
 		{"arg without path", Spec{IncludeDefaults: boolp(false), Rules: []RuleSpec{{Name: "x", Action: "ask", Args: []ArgSpec{{Regex: "a"}}}}}, "needs a path"},
 	}
 	for _, tt := range tests {

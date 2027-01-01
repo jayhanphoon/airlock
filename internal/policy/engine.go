@@ -7,7 +7,6 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
-	"path"
 	"regexp"
 	"sort"
 	"strings"
@@ -118,9 +117,7 @@ func compileRule(rs RuleSpec) (rule, error) {
 	}
 	r := rule{name: rs.Name, reason: rs.Reason, action: act}
 	if rs.Tool != "" {
-		if _, err := path.Match(rs.Tool, ""); err != nil {
-			return rule{}, fmt.Errorf("tool glob %q: %w", rs.Tool, err)
-		}
+		// Every glob is valid for globMatch, so there is nothing to check here.
 		r.tool = rs.Tool
 	}
 	if rs.ToolRegex != "" {
@@ -207,11 +204,8 @@ func (e *Engine) Evaluate(method string, params []byte) Decision {
 // matches reports whether the rule applies to the call, and the first argument
 // text that matched (for display).
 func (r rule) matches(tool string, args any) (string, bool) {
-	if r.tool != "" {
-		ok, _ := path.Match(r.tool, tool)
-		if !ok {
-			return "", false
-		}
+	if r.tool != "" && !globMatch(r.tool, tool) {
+		return "", false
 	}
 	if r.toolRe != nil && !r.toolRe.MatchString(tool) {
 		return "", false
@@ -301,6 +295,37 @@ func scalarText(v any) string {
 		return ""
 	}
 	return string(b)
+}
+
+// globMatch reports whether name matches pattern. In a pattern '*' matches any
+// run of characters, including '/', and '?' matches exactly one character.
+// Everything else matches itself. path.Match is not used because it treats '/'
+// as a separator, so "*" would miss namespaced MCP tools such as "github/search"
+// and a rule written that way would silently never apply.
+func globMatch(pattern, name string) bool {
+	p, s := []rune(pattern), []rune(name)
+	pi, si := 0, 0
+	star, mark := -1, 0 // last '*' seen in the pattern, and the name position it was tried at
+	for si < len(s) {
+		switch {
+		case pi < len(p) && p[pi] == '*':
+			star, mark = pi, si
+			pi++
+		case pi < len(p) && (p[pi] == '?' || p[pi] == s[si]):
+			pi++
+			si++
+		case star >= 0:
+			// Mismatch after a '*': let that '*' absorb one more character and retry.
+			mark++
+			pi, si = star+1, mark
+		default:
+			return false
+		}
+	}
+	for pi < len(p) && p[pi] == '*' {
+		pi++
+	}
+	return pi == len(p)
 }
 
 func truncate(s string, max int) string {

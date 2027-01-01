@@ -295,6 +295,12 @@ func WriteFileAtomic(path string, data []byte, perm fs.FileMode) error {
 		tmp.Close()
 		return err
 	}
+	// Flush to disk before the rename. Otherwise a crash can leave the new name
+	// pointing at an empty file on some filesystems.
+	if err := tmp.Sync(); err != nil {
+		tmp.Close()
+		return err
+	}
 	if err := tmp.Close(); err != nil {
 		return err
 	}

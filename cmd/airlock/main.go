@@ -53,7 +53,14 @@ func run() error {
 	autoWrap := flag.Bool("auto-wrap", false, "wrap the MCP servers in local client configs (Claude Desktop, Claude Code, Cursor)")
 	unwrap := flag.Bool("unwrap", false, "restore client configs changed by --auto-wrap")
 	uiFlag := flag.Bool("ui", false, "publish events and approvals to the local dashboard (hosts it if none is running)")
+	versionFlag := flag.Bool("version", false, "print the airlock version and exit")
+	vFlag := flag.Bool("v", false, "shorthand for --version")
 	flag.Parse()
+
+	if *versionFlag || *vFlag {
+		fmt.Println("airlock", version)
+		return nil
+	}
 
 	if *autoWrap && *unwrap {
 		return fmt.Errorf("--auto-wrap and --unwrap cannot be used together")

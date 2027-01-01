@@ -75,6 +75,25 @@ var rules = []rule{
 		group: 1,
 	},
 	{
+		// Slack incoming webhook. The path segments are the credential, so the whole URL is redacted.
+		name:  "slack_webhook",
+		re:    regexp.MustCompile(`https://hooks\.slack\.com/services/[A-Za-z0-9]+/[A-Za-z0-9]+/[A-Za-z0-9]+`),
+		group: 0,
+	},
+	{
+		// Discord webhook (discord.com, discordapp.com and the canary/ptb hosts). The token ends the URL.
+		name:  "discord_webhook",
+		re:    regexp.MustCompile(`https://(?:(?:canary|ptb)\.)?discord(?:app)?\.com/api/(?:v\d+/)?webhooks/\d+/[A-Za-z0-9_\-]+`),
+		group: 0,
+	},
+	{
+		// Authorization: Basic <base64(user:password)>. Only the credential is redacted,
+		// so the header name stays readable. Case-insensitive, with quotes optional (JSON or plain text).
+		name:  "basic_auth",
+		re:    regexp.MustCompile(`(?i)\bauthorization["']?\s*[:=]\s*["']?basic\s+([A-Za-z0-9+/=]{8,})`),
+		group: 1,
+	},
+	{
 		// scheme://user:PASSWORD@host — redacts only the password. The user may be
 		// empty (redis://:password@host).
 		name:  "url_password",
@@ -83,10 +102,13 @@ var rules = []rule{
 	},
 	{
 		// KEY=value, "key": "value", key: value. Matches secret-like key names
-		// (SECRET, TOKEN, PASSWORD, API_KEY, ...) and redacts only the value.
-		// The value excludes '[' so an already-redacted Marker is never re-matched.
+		// (SECRET, PASSWORD, API_KEY, ...) and redacts only the value. "token" counts
+		// only as the end of the key (access_token, auth.token), so benign keys such as
+		// tokenizer, token_count and token_type are left alone. RE2 has no lookahead,
+		// so the suffix form is what keeps them out. The value excludes '[' so an
+		// already-redacted Marker is never re-matched.
 		name:  "named_secret",
-		re:    regexp.MustCompile(`(?i)\b([A-Za-z0-9_.\-]*(?:secret|token|password|passwd|pwd|api[_\-]?key|private[_\-]?key|access[_\-]?key)[A-Za-z0-9_.\-]*)["']?\s*[:=]\s*["']?([^\s"',;{}\[\]()]{6,})`),
+		re:    regexp.MustCompile(`(?i)\b([A-Za-z0-9_.\-]*(?:secret|password|passwd|pwd|api[_\-]?key|private[_\-]?key|access[_\-]?key)[A-Za-z0-9_.\-]*|[A-Za-z0-9_.\-]*token)["']?\s*[:=]\s*["']?([^\s"',;{}\[\]()]{6,})`),
 		group: 2,
 	},
 }

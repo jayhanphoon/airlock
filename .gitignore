@@ -1,13 +1,10 @@
 # Built binaries
 /airlock
 /airlock.exe
-/airlock
-/airlock.exe
 *.exe
 
 # User config and traffic logs. Config may hold server commands and
 # traffic logs hold raw protocol messages, so neither is committed.
-/airlock.yaml
 /airlock.yaml
 *.log
 
@@ -25,3 +22,6 @@ coverage.out
 # Frontend
 web/node_modules/
 web/dist/
+
+# macOS Finder metadata
+.DS_Store
